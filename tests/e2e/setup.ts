@@ -7,7 +7,7 @@ import { INITIAL_SUBJECTS } from "../../src/config/subjects";
 export const PASSWORD = "Violín-Concertino-26";
 
 /** BD desechable + propietario + `next start` conectado como usuario tipo Supabase. */
-export async function startStack(port: number): Promise<{ app: string; db: Client; ownerId: string; stop: () => Promise<void> }> {
+export async function startStack(port: number, extraEnv: Record<string, string> = {}): Promise<{ app: string; db: Client; ownerId: string; stop: () => Promise<void> }> {
   const app = `http://127.0.0.1:${port}`;
   if (await fetch(`${app}/api/health`).then(() => true, () => false)) throw new Error(`Puerto ${port} ocupado.`);
   const { client: db, url, drop } = await createTestDatabase();
@@ -20,7 +20,7 @@ export async function startStack(port: number): Promise<{ app: string; db: Clien
   dbUrl.username = "supabase_like_postgres";
   const proc: ChildProcess = spawn("node_modules/.bin/next", ["start", "-p", String(port), "-H", "127.0.0.1"], {
     detached: true,
-    env: { ...process.env, NODE_ENV: "production", AUTH_SECRET: "a".repeat(48), AUTH_TRUST_HOST: "true", DATABASE_URL: dbUrl.toString(), DATABASE_SSL: "disable" },
+    env: { ...process.env, NODE_ENV: "production", AUTH_SECRET: "a".repeat(48), AUTH_TRUST_HOST: "true", DATABASE_URL: dbUrl.toString(), DATABASE_SSL: "disable", ...extraEnv },
     stdio: ["ignore", "ignore", "inherit"],
   });
   const end = Date.now() + 30_000;

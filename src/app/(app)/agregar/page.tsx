@@ -5,6 +5,7 @@ import { ActionIcon } from "@/components/ui/action-icon";
 import { PageHeader } from "@/components/ui/page-header";
 import { getIntegrationStatus } from "@/config/env";
 import { listSubjects } from "@/services/subjects";
+import { assistantConfigured } from "@/services/assistant";
 
 export const metadata: Metadata = { title: "Agregar trabajo" };
 
@@ -32,7 +33,24 @@ export default async function AddPage({ searchParams }: PageProps<"/agregar">) {
           cancelHref="/"
         />
       </div>
-      <p className="text-center text-xs text-mist">El registro por instrucciones escritas y fotografías con RUBIO ASSISTANT llega en la Fase 5.</p>
+      {assistantConfigured() ? (
+        <form action="/asistente" className="flex flex-col gap-3 rounded-3xl border border-gold/25 bg-ink-soft p-5 sm:p-8">
+          <input type="hidden" name="nueva" value="1" />
+          <label htmlFor="texto" className="text-xs tracking-[0.18em] text-gold uppercase">O díselo a RUBIO</label>
+          <textarea
+            id="texto"
+            name="texto"
+            required
+            maxLength={4000}
+            placeholder="Tengo que entregar una presentación de filosofía el próximo miércoles."
+            className="min-h-24 rounded-xl border border-ivory/12 bg-ink px-4 py-3 text-base text-ivory placeholder:text-mist/60 outline-none focus:border-gold/70"
+          />
+          <p className="text-xs text-mist">Abre RUBIO con tu instrucción lista para enviar. Ahí también puedes adjuntar la fotografía de la tarea.</p>
+          <button type="submit" className="self-end rounded-xl border border-ivory/15 px-5 py-3 text-sm text-ivory hover:border-gold/60 hover:text-gold">Continuar con RUBIO</button>
+        </form>
+      ) : (
+        <p className="text-center text-xs text-mist">El registro por instrucciones escritas y fotografías se activa cuando RUBIO ASSISTANT esté configurado.</p>
+      )}
     </div>
   );
 }

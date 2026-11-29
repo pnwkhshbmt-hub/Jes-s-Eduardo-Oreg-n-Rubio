@@ -25,6 +25,11 @@ const nextConfig: NextConfig = {
   // prerenderizar nada que pueda contener datos académicos.
   cacheComponents: false,
   poweredByHeader: false,
+  experimental: {
+    // RUBIO recibe hasta 3 copias reducidas para análisis; por debajo del
+    // límite de 4.5 MB por petición de Vercel. Los originales van directo a Storage.
+    serverActions: { bodySizeLimit: "4mb" },
+  },
   turbopack: {
     rules: {
       "*.css": {

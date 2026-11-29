@@ -54,13 +54,16 @@ export const supabaseEnvSchema = z.object({
 });
 
 export const aiEnvSchema = z.object({
-  AI_PROVIDER: z.enum(["anthropic", "openai"]),
+  /** Proveedor implementado. La capa es intercambiable (src/ai/types.ts). */
+  AI_PROVIDER: z.enum(["anthropic"]),
   AI_API_KEY: nonEmpty,
-  AI_MODEL: nonEmpty,
-  /** Límite diario de solicitudes al proveedor (control de costos). */
+  AI_MODEL: nonEmpty.default("claude-opus-5-5"),
+  /** Profundidad de razonamiento: low | medium | high (costo vs. calidad). */
+  AI_EFFORT: z.enum(["low", "medium", "high"]).default("medium"),
+  /** Límite diario de llamadas al proveedor (control de costos). */
   AI_DAILY_REQUEST_LIMIT: z.coerce.number().int().positive().default(200),
-  /** Límite de tokens de salida por respuesta. */
-  AI_MAX_OUTPUT_TOKENS: z.coerce.number().int().positive().default(2048),
+  /** Máximo de tokens de salida por llamada (incluye razonamiento). */
+  AI_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(1024).max(64000).default(16000),
 });
 
 export type CoreEnv = z.infer<typeof coreEnvSchema>;

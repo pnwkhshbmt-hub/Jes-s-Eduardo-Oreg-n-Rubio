@@ -49,7 +49,8 @@ describe("configuración de entorno", () => {
   });
 
   it("valida proveedor de IA y convierte límites numéricos", () => {
-    expect(() => getAiEnv({ AI_PROVIDER: "otro", AI_API_KEY: "k", AI_MODEL: "m" })).toThrow();
+    expect(() => getAiEnv({ AI_PROVIDER: "otro", AI_API_KEY: "k" })).toThrow();
+    expect(getAiEnv({ AI_PROVIDER: "anthropic", AI_API_KEY: "k" })).toMatchObject({ AI_MODEL: "claude-opus-5-5", AI_EFFORT: "medium" });
     const env = getAiEnv({
       AI_PROVIDER: "anthropic",
       AI_API_KEY: "k",

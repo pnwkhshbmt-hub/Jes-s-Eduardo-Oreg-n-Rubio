@@ -61,10 +61,18 @@ Cambiar la contraseña (también desbloquea el acceso):
 npm run owner:create -- --reset
 ```
 
-## Fase 5 — Inteligencia artificial
-1. Crea una clave API en Anthropic (console.anthropic.com).
-2. Define `AI_PROVIDER=anthropic`, `AI_API_KEY`, `AI_MODEL` y los límites.
-3. Configura también un límite de gasto mensual en el panel del proveedor.
+## Fase 5 — RUBIO ASSISTANT
+1. Crea una clave API en https://platform.claude.com (Claude Console → API keys).
+2. En el hosting (y en `.env.local`): `AI_PROVIDER=anthropic`, `AI_API_KEY=<tu clave>`.
+   Opcionales: `AI_MODEL` (por defecto `claude-opus-5-5`), `AI_EFFORT`
+   (`low`/`medium`/`high`, por defecto `medium`), `AI_DAILY_REQUEST_LIMIT`
+   (por defecto 200 llamadas al día), `AI_MAX_OUTPUT_TOKENS`.
+3. Configura también un **límite de gasto mensual** en la Console de Anthropic.
+4. Abre RUBIO y prueba: "¿Qué tengo que entregar esta semana?".
+
+Referencia de precio (Claude Opus 5.5): $4 por millón de tokens de entrada y
+$20 por millón de salida; el prefijo repetido (instrucciones y herramientas) se
+cachea y cuesta mucho menos.
 
 ## Fase 7 — Instalación en iPhone/iPad
 Abrir la URL en Safari → Compartir → *Agregar a pantalla de inicio*.

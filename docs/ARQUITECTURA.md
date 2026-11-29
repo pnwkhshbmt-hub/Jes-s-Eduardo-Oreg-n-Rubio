@@ -123,7 +123,7 @@ Ninguna usa `NEXT_PUBLIC_`, así que ninguna llega al navegador.
 | `DATABASE_URL` / `DATABASE_SSL` / `DATABASE_SSL_CA` | 4 | Conexión directa (sustituye a la clave service_role) |
 | `SUPABASE_JWT_SECRET` | 3 | Firma de tokens que activan RLS |
 | `SUPABASE_STORAGE_BUCKET` | 3 | Bucket privado (default `academic-files`) |
-| `AI_PROVIDER` / `AI_API_KEY` / `AI_MODEL` | 5 | Proveedor de IA |
+| `AI_PROVIDER` / `AI_API_KEY` / `AI_MODEL` / `AI_EFFORT` | 5 | Proveedor de IA (anthropic, claude-opus-5-5, medium) |
 | `AI_DAILY_REQUEST_LIMIT` / `AI_MAX_OUTPUT_TOKENS` | 5 | Control de costos |
 
 La validación es **perezosa por integración**: la app arranca sin IA, pero la
@@ -303,3 +303,53 @@ elimina. Las descargas usan URLs firmadas de 5 minutos tras verificar sesión.
 - **Evolución**: requiere calificaciones en al menos dos meses.
 - Eliminar una actividad pide confirmación, borra sus archivos y conserva su
   calificación (sin enlace).
+
+## 13. Fase 5 — RUBIO ASSISTANT
+
+### Superficie
+Messages API con un ciclo de herramientas propio (no Managed Agents): la
+especificación exige una capa independiente del proveedor y herramientas que
+se ejecuten en nuestro servidor con nuestros permisos, RLS y confirmaciones.
+
+| Pieza | Archivo |
+|---|---|
+| Interfaz neutral (proveedor intercambiable) | `src/ai/types.ts` |
+| Adaptador Anthropic (`claude-opus-5-5`, esfuerzo `medium`, caché automático, respaldo `fallbacks: "default"`) | `src/ai/providers/anthropic.ts` |
+| Personalidad y reglas (estables, cacheables) + contexto por turno (fecha, calendario de 15 días, avisos) | `src/ai/prompts.ts` |
+| 8 herramientas controladas (Zod) | `src/ai/tools/registry.ts` |
+| Ciclo: máx. 6 pasos, límite diario, errores honestos | `src/ai/agent.ts` |
+| Confirmación atómica de acciones pendientes | `src/ai/pending.ts` |
+| Persistencia | `src/data/assistant.ts` (assistant_conversations / assistant_messages) |
+| Interfaz | `/asistente`, `src/components/features/assistant-chat.tsx` |
+
+### Garantías
+- El modelo no ejecuta SQL: solo pide herramientas; los argumentos se validan
+  y los errores vuelven al modelo, no se convierten en "éxitos".
+- Cada herramienta corre en su propia transacción bajo RLS; nunca se mantiene
+  una transacción abierta mientras se espera al modelo.
+- **Eliminar** y **registrar calificaciones** siempre requieren confirmación.
+  **Registrar actividad** también, salvo que el propietario active "Registrar
+  sin confirmar" y la herramienta no detecte ambigüedad (falta de fecha o
+  materia ambigua siempre se devuelven como error para que el modelo pregunte).
+- Confirmar marca y ejecuta en la misma transacción con la fila bloqueada: un
+  doble clic no duplica. El resultado se informa al modelo una sola vez en el
+  siguiente turno.
+- El historial se guarda en formato nativo y solo crece al final (requisito de
+  los modelos actuales para conservar su razonamiento).
+- Costos: límite diario `AI_DAILY_REQUEST_LIMIT` (cada llamada al modelo cuenta),
+  `AI_MAX_OUTPUT_TOKENS`, máximo 6 pasos por mensaje, tokens registrados por llamada.
+
+### Fotografías
+El teléfono genera una **copia de análisis** (JPEG ≤ 1600 px; convierte HEIC);
+el servidor valida su tipo por contenido y tamaño. El **original** no viaja al
+modelo: queda en memoria y, cuando se crea la actividad, se adjunta sin
+modificar vía Storage (si está configurado; si no, se informa que no se guardó).
+PDF ≤ 2.5 MB se envían como documento.
+
+### Pruebas
+- `tests/db/assistant.test.ts`: ciclo con un proveedor guionizado contra la BD
+  real (aislamiento, confirmaciones, límites, errores, historial append-only).
+- `tests/e2e/assistant-flow.e2e.ts`: interfaz + adaptador real contra un
+  **simulador** local de la API (formato de solicitud, herramientas,
+  confirmación, fotografía). No evalúa la calidad del modelo.
+- **Pendiente:** prueba con la API real de Anthropic (requiere la clave).
