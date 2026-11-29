@@ -1,6 +1,6 @@
 import "server-only";
 import { Pool } from "pg";
-import { getDatabaseEnv } from "@/config/env";
+import { resolveDatabaseEnv } from "@/lib/config/database";
 import { sslOptions, stripSslParams } from "./ssl";
 
 /**
@@ -12,9 +12,9 @@ import { sslOptions, stripSslParams } from "./ssl";
  */
 const globalForPool = globalThis as unknown as { oregonPool?: Pool };
 
-export function getPool(): Pool {
+export async function getPool(): Promise<Pool> {
   if (!globalForPool.oregonPool) {
-    const env = getDatabaseEnv();
+    const env = await resolveDatabaseEnv();
     globalForPool.oregonPool = new Pool({
       connectionString: stripSslParams(env.DATABASE_URL),
       ssl: sslOptions(env.DATABASE_SSL, env.DATABASE_SSL_CA),

@@ -41,7 +41,7 @@ describe.skipIf(!TEST_DATABASE_URL)("conexión directa: contexto de seguridad po
 
   afterAll(async () => {
     const { getPool } = await import("@/lib/db/pool");
-    await getPool().end();
+    await (await getPool()).end();
     await drop?.();
   });
 
@@ -85,7 +85,7 @@ describe.skipIf(!TEST_DATABASE_URL)("conexión directa: contexto de seguridad po
     const { getPool } = await import("@/lib/db/pool");
     await tx.runAsOwner(ownerA, (t) => t.query("select 1"));
     // Ocupamos todas las conexiones del pool para inspeccionar las reutilizadas.
-    const clients = await Promise.all(Array.from({ length: 5 }, () => getPool().connect()));
+    const clients = await Promise.all(Array.from({ length: 5 }, async () => (await getPool()).connect()));
     try {
       for (const c of clients) {
         const r = await c.query(

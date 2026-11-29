@@ -3,6 +3,7 @@
 import { AuthError, CredentialsSignin } from "next-auth";
 import { signIn } from "@/auth";
 import { getIntegrationStatus } from "@/config/env";
+import { databaseConfigured } from "@/lib/config/database";
 import { signInSchema, type SignInState } from "@/validation/auth";
 
 const INVALID = "Usuario o contraseña incorrectos.";
@@ -28,7 +29,7 @@ export async function signInAction(_prev: SignInState, formData: FormData): Prom
   }
 
   const status = getIntegrationStatus();
-  if (!status.auth || !status.database) {
+  if (!status.auth || !(await databaseConfigured())) {
     return {
       status: "unavailable",
       message: "El acceso no está configurado en este servidor. Revisa docs/CONFIGURACION.md.",

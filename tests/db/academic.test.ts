@@ -57,7 +57,7 @@ describe.skipIf(!TEST_DATABASE_URL)("repositorios académicos bajo RLS", () => {
 
   afterAll(async () => {
     const { getPool } = await import("@/lib/db/pool");
-    await getPool().end();
+    await (await getPool()).end();
     await drop?.();
   });
 

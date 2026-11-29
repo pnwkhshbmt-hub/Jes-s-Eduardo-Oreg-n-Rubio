@@ -11,7 +11,9 @@ const TOKEN = "codigo-de-configuracion-de-prueba-1234";
 const PASSWORD = "Violín-Concertino-26";
 
 async function main() {
-  const stack = await startStack(3130, { SETUP_TOKEN: TOKEN }, { bare: true });
+  // Como en producción: sin DATABASE_URL en el servidor; se pega en la página.
+  const configFile = `/tmp/claude-0/oregon-config-${Date.now()}.json`;
+  const stack = await startStack(3130, { SETUP_TOKEN: TOKEN, OREGON_CONFIG_FILE: configFile }, { bare: true, withoutDatabaseEnv: true });
   const browser = await chromium.launch();
   try {
     const ctx = await browser.newContext({ ...devices["iPhone 15 Pro"] });
@@ -31,7 +33,17 @@ async function main() {
 
     await page.fill("input[name=token]", TOKEN);
     await page.click("main button[type=submit]");
+    await page.waitForSelector("text=Pega aquí la dirección de tu base de datos.");
+    await page.fill("textarea[name=databaseUrl]", stack.dbUrl.replace(/:\/\/[^@]+@/, "://supabase_like_postgres:[YOUR-PASSWORD]@"));
+    await page.click("text=Guardar y conectar");
+    await page.waitForSelector("text=Todavía tiene [YOUR-PASSWORD]");
+    await page.fill("textarea[name=databaseUrl]", stack.dbUrl);
+    await page.click("text=Guardar y conectar");
     await page.waitForSelector("text=Conectado a tu base de datos de Supabase.");
+    const { readFileSync } = await import("node:fs");
+    const saved = readFileSync(configFile, "utf8");
+    if (saved.includes("postgres://") || saved.includes("supabase_like_postgres")) throw new Error("La dirección se guardó sin cifrar");
+    step("pegar la dirección: detecta [YOUR-PASSWORD], prueba la conexión y la guarda cifrada");
     await page.waitForSelector("text=Se crearán las tablas y las reglas de seguridad (6 pasos)");
     await page.click("text=Preparar base de datos");
     await page.waitForSelector("text=Base de datos preparada (6 pasos aplicados).");

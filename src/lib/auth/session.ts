@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { auth } from "@/auth";
 import { getIntegrationStatus } from "@/config/env";
+import { databaseConfigured } from "@/lib/config/database";
 import { ownerExists } from "@/data/auth-repository";
 
 export interface OwnerSession {
@@ -21,7 +22,7 @@ export const getOwnerSession = cache(async (): Promise<OwnerSession | null> => {
   // Nunca prerenderizar en la compilación algo que dependa de la sesión.
   await connection();
   const status = getIntegrationStatus();
-  if (!status.auth || !status.database) return null;
+  if (!status.auth || !(await databaseConfigured())) return null;
   const session = await auth();
   const ownerId = session?.user?.id;
   if (!ownerId) return null;

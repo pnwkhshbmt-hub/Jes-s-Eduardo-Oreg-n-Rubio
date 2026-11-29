@@ -98,7 +98,7 @@ describe.skipIf(!TEST_DATABASE_URL)("RUBIO ASSISTANT: ciclo, herramientas y conf
 
   afterAll(async () => {
     const { getPool } = await import("@/lib/db/pool");
-    await getPool().end();
+    await (await getPool()).end();
     await drop?.();
   });
 

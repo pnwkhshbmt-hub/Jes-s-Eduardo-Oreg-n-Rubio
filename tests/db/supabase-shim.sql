@@ -77,3 +77,6 @@ alter default privileges for role supabase_like_postgres in schema public grant 
 -- Como en Supabase: "postgres" puede crear en public y crear esquemas nuevos.
 grant create, usage on schema public to supabase_like_postgres;
 do $$ begin execute format('grant create on database %I to supabase_like_postgres', current_database()); end $$;
+
+-- Contraseña (la BD local acepta sin ella; se usa para probar direcciones con contraseña).
+alter role supabase_like_postgres password 'clave-local-de-prueba';

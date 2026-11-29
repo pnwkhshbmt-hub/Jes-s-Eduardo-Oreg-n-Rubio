@@ -10,8 +10,8 @@ export const PASSWORD = "Violín-Concertino-26";
 export async function startStack(
   port: number,
   extraEnv: Record<string, string> = {},
-  opts: { bare?: boolean } = {},
-): Promise<{ app: string; db: Client; ownerId: string; stop: () => Promise<void> }> {
+  opts: { bare?: boolean; withoutDatabaseEnv?: boolean } = {},
+): Promise<{ app: string; db: Client; ownerId: string; dbUrl: string; stop: () => Promise<void> }> {
   const app = `http://127.0.0.1:${port}`;
   if (await fetch(`${app}/api/health`).then(() => true, () => false)) throw new Error(`Puerto ${port} ocupado.`);
   // bare: base de datos vacía (solo la emulación de Supabase), sin migraciones ni propietario.
@@ -26,9 +26,18 @@ export async function startStack(
 
   const dbUrl = new URL(url);
   dbUrl.username = "supabase_like_postgres";
+  dbUrl.password = "clave-local-de-prueba";
   const proc: ChildProcess = spawn("node_modules/.bin/next", ["start", "-p", String(port), "-H", "127.0.0.1"], {
     detached: true,
-    env: { ...process.env, NODE_ENV: "production", AUTH_SECRET: "a".repeat(48), AUTH_TRUST_HOST: "true", DATABASE_URL: dbUrl.toString(), DATABASE_SSL: "disable", ...extraEnv },
+    env: {
+      ...process.env,
+      NODE_ENV: "production",
+      AUTH_SECRET: "a".repeat(48),
+      AUTH_TRUST_HOST: "true",
+      ...(opts.withoutDatabaseEnv ? {} : { DATABASE_URL: dbUrl.toString() }),
+      DATABASE_SSL: "disable",
+      ...extraEnv,
+    },
     stdio: ["ignore", "ignore", "inherit"],
   });
   const end = Date.now() + 30_000;
@@ -41,6 +50,7 @@ export async function startStack(
     app,
     db,
     ownerId,
+    dbUrl: dbUrl.toString(),
     stop: async () => {
       if (proc.pid) process.kill(-proc.pid, "SIGTERM");
       await drop();

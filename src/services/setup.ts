@@ -1,7 +1,9 @@
 import "server-only";
 import { timingSafeEqual } from "node:crypto";
 import { Client } from "pg";
-import { getDatabaseEnv, getSetupEnv, getIntegrationStatus, MissingConfigurationError } from "@/config/env";
+import { getDatabaseEnv, getSetupEnv, getIntegrationStatus, MissingConfigurationError, type DatabaseEnv } from "@/config/env";
+import { resolveDatabaseEnv } from "@/lib/config/database";
+import { canStoreSecrets, setSecret } from "@/lib/config/secret-store";
 import { applyMigrations, pendingMigrations, type MigrationReport } from "@/lib/db/migrate";
 import { verifyDatabase, type Check } from "@/lib/db/verify";
 import { createOwner, ownerExists } from "@/lib/db/bootstrap";
@@ -43,8 +45,8 @@ export function explainConnectionError(e: unknown): string {
   return `No se pudo conectar: ${msg.slice(0, 200)}`;
 }
 
-async function withAdmin<T>(fn: (db: Client) => Promise<T>): Promise<T> {
-  const env = getDatabaseEnv();
+async function withAdmin<T>(fn: (db: Client) => Promise<T>, override?: DatabaseEnv): Promise<T> {
+  const env = override ?? (await resolveDatabaseEnv());
   const db = new Client({
     connectionString: stripSslParams(env.DATABASE_URL),
     ssl: sslOptions(env.DATABASE_SSL, env.DATABASE_SSL_CA),
@@ -60,7 +62,9 @@ async function withAdmin<T>(fn: (db: Client) => Promise<T>): Promise<T> {
 }
 
 export interface SetupStatus {
-  database: { ok: true } | { ok: false; error: string };
+  database: { ok: true } | { ok: false; error: string; missing: boolean };
+  /** Se puede pegar la dirección de la base de datos aquí (sin panel del hosting). */
+  canPasteDatabaseUrl: boolean;
   pending: string[];
   ownerExists: boolean;
   checks: Check[];
@@ -74,11 +78,68 @@ export async function getSetupStatus(): Promise<SetupStatus> {
       const pending = await pendingMigrations(db);
       const owner = pending.length === 0 ? await ownerExists(db) : false;
       const checks = pending.length === 0 ? await verifyDatabase(db) : [];
-      return { database: { ok: true as const }, pending, ownerExists: owner, checks, authReady };
+      return { database: { ok: true as const }, canPasteDatabaseUrl: false, pending, ownerExists: owner, checks, authReady };
     });
   } catch (e) {
-    return { database: { ok: false, error: explainConnectionError(e) }, pending: [], ownerExists: false, checks: [], authReady };
+    const missing = e instanceof MissingConfigurationError;
+    return {
+      database: { ok: false, error: explainConnectionError(e), missing },
+      canPasteDatabaseUrl: !process.env.DATABASE_URL && canStoreSecrets(),
+      pending: [],
+      ownerExists: false,
+      checks: [],
+      authReady,
+    };
   }
+}
+
+/** Errores frecuentes al copiar la dirección desde Supabase, explicados. */
+export function checkPastedDatabaseUrl(raw: string): { ok: true; url: string } | { ok: false; error: string } {
+  const url = raw.trim();
+  if (!/^postgres(ql)?:\/\//.test(url)) return { ok: false, error: "Debe empezar con postgresql:// (cópiala de Supabase → Connect → Transaction pooler)." };
+  if (/\s/.test(url)) return { ok: false, error: "Tiene espacios o saltos de línea. Cópiala de nuevo, completa." };
+  if (/YOUR-PASSWORD|\[|\]/i.test(url)) return { ok: false, error: "Todavía tiene [YOUR-PASSWORD]. Cámbialo por tu contraseña y quita los corchetes." };
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return { ok: false, error: "La dirección no es válida. Cópiala de nuevo." };
+  }
+  if (!parsed.password) return { ok: false, error: "Falta la contraseña dentro de la dirección." };
+  if (parsed.hostname.endsWith("supabase.com") && parsed.port && parsed.port !== "6543") {
+    return { ok: false, error: "Usa la dirección de «Transaction pooler» (termina en :6543/postgres)." };
+  }
+  return { ok: true, url };
+}
+
+/**
+ * Guarda la dirección de la base de datos (cifrada) tras comprobar que
+ * conecta. Solo durante la configuración inicial: si ya existe el
+ * propietario, no se puede cambiar desde aquí.
+ */
+export async function saveDatabaseUrl(raw: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (process.env.DATABASE_URL) return { ok: false, error: "La base de datos ya está configurada en el servidor." };
+  if (!canStoreSecrets()) return { ok: false, error: "Este servidor no puede guardar la configuración." };
+  const checked = checkPastedDatabaseUrl(raw);
+  if (!checked.ok) return checked;
+  let env: DatabaseEnv;
+  try {
+    env = getDatabaseEnv({ ...process.env, DATABASE_URL: checked.url });
+  } catch {
+    return { ok: false, error: "La dirección no es válida." };
+  }
+  try {
+    const alreadyOwned = await withAdmin(async (db) => {
+      await db.query("select 1");
+      const pending = await pendingMigrations(db);
+      return pending.length === 0 ? await ownerExists(db) : false;
+    }, env);
+    if (alreadyOwned) return { ok: false, error: "Esa base de datos ya tiene propietario." };
+  } catch (e) {
+    return { ok: false, error: explainConnectionError(e) };
+  }
+  await setSecret("DATABASE_URL", checked.url);
+  return { ok: true };
 }
 
 export async function runMigrations(): Promise<{ report: MigrationReport; checks: Check[] } | { error: string }> {

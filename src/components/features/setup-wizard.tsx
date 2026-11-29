@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { setupMigrateAction, setupOwnerAction, setupStatusAction } from "@/actions/setup";
+import { setupDatabaseUrlAction, setupMigrateAction, setupOwnerAction, setupStatusAction } from "@/actions/setup";
+import { TextareaField } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { FormMessage } from "@/components/ui/form-message";
@@ -43,6 +44,7 @@ export function SetupWizard() {
   const [pending, start] = useTransition();
   const [owner, setOwner] = useState({ username: "", displayName: "", password: "", confirm: "" });
   const [created, setCreated] = useState(false);
+  const [dbUrl, setDbUrl] = useState("");
 
   const refresh = (t = token) =>
     start(async () => {
@@ -75,8 +77,46 @@ export function SetupWizard() {
   return (
     <div className="flex flex-col gap-4">
       <Step n={1} title="Conexión con la base de datos" done={dbOk}>
-        {status.database.ok ? <p className="text-sm text-mist">Conectado a tu base de datos de Supabase.</p> : <FormMessage status="error" message={status.database.error} />}
-        {!dbOk && <Button type="button" variant="ghost" onClick={() => refresh()} disabled={pending}>Reintentar</Button>}
+        {status.database.ok ? (
+          <p className="text-sm text-mist">Conectado a tu base de datos de Supabase.</p>
+        ) : status.database.missing && status.canPasteDatabaseUrl ? (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              start(async () => {
+                setError(undefined);
+                const r = await setupDatabaseUrlAction(token, dbUrl);
+                if (!r.ok) return setError(r.error);
+                setDbUrl("");
+                const s = await setupStatusAction(token);
+                if (s.ok) setStatus(s.status);
+              });
+            }}
+            className="flex flex-col gap-3"
+          >
+            <p className="text-sm text-ivory">Pega aquí la dirección de tu base de datos.</p>
+            <p className="text-xs text-mist">Es el texto de Supabase (Connect → Transaction pooler) que empieza con postgresql:// y ya tiene tu contraseña. Se guarda cifrado.</p>
+            <TextareaField
+              label="Dirección de la base de datos"
+              name="databaseUrl"
+              value={dbUrl}
+              onChange={(e) => setDbUrl(e.target.value)}
+              autoComplete="off"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              placeholder="postgresql://postgres.xxxx:tu-contraseña@aws-…pooler.supabase.com:6543/postgres"
+              className="min-h-24 font-mono text-sm"
+            />
+            <FormMessage status={error ? "error" : "idle"} message={error} />
+            <Button type="submit" disabled={pending || dbUrl.trim().length < 20}>{pending ? "Comprobando conexión…" : "Guardar y conectar"}</Button>
+          </form>
+        ) : (
+          <FormMessage status="error" message={status.database.error} />
+        )}
+        {!dbOk && !(status.database.ok === false && status.database.missing && status.canPasteDatabaseUrl) && (
+          <Button type="button" variant="ghost" onClick={() => refresh()} disabled={pending}>Reintentar</Button>
+        )}
       </Step>
 
       {dbOk && (

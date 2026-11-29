@@ -49,7 +49,7 @@ async function run<T>(
   sub: string | null,
   fn: (tx: Tx) => Promise<T>,
 ): Promise<T> {
-  const client = await getPool().connect();
+  const client = await (await getPool()).connect();
   let broken = false;
   try {
     // Rol fijo (no interpolado desde datos externos).

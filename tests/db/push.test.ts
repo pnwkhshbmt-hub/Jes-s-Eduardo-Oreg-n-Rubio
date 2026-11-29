@@ -44,7 +44,7 @@ describe.skipIf(!TEST_DATABASE_URL)("push: suscripciones y entrega de avisos (BD
 
   afterAll(async () => {
     const { getPool } = await import("@/lib/db/pool");
-    await getPool().end();
+    await (await getPool()).end();
     await drop?.();
   });
 

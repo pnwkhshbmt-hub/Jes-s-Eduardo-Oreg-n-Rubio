@@ -24,3 +24,9 @@ export async function setupOwnerAction(token: string, input: { username: string;
     confirm: String(input?.confirm ?? ""),
   });
 }
+
+export async function setupDatabaseUrlAction(token: string, url: string) {
+  if (!setup.checkToken(token)) return DENIED;
+  if (typeof url !== "string" || url.length > 1000) return { ok: false as const, error: "Dato inválido." };
+  return setup.saveDatabaseUrl(url);
+}
