@@ -1,21 +1,28 @@
-import NextAuth from "next-auth";
-import { NextResponse } from "next/server";
-import { authConfig } from "./auth.config";
-
-const { auth } = NextAuth(authConfig);
+import { getToken } from "next-auth/jwt";
+import { NextResponse, type NextRequest } from "next/server";
 
 /**
- * Comprobación OPTIMISTA: sin cookie de sesión válida, redirige al acceso.
- * La autorización real ocurre en el servidor (requireOwner) en cada página
- * y acción. Sin AUTH_SECRET configurado no se puede validar nada: se
- * redirige siempre al acceso (falla cerrado).
+ * Comprobación OPTIMISTA y de SOLO LECTURA: descifra y valida (firma y
+ * caducidad) la cookie de sesión de Auth.js; sin sesión válida → /acceso.
+ *
+ * No usa el envoltorio `auth()` de Auth.js porque reescribe cookies en el
+ * proxy, y Next 16 perdía la cookie de sesión en las peticiones de Server
+ * Actions (la acción se ejecutaba "sin sesión"). La autorización real sigue
+ * en el servidor (requireOwner) en cada página y acción.
  */
-export default auth((req) => {
-  if (!process.env.AUTH_SECRET || !req.auth) {
-    return NextResponse.redirect(new URL("/acceso", req.nextUrl));
+export default async function proxy(req: NextRequest) {
+  const secret = process.env.AUTH_SECRET;
+  if (secret) {
+    const token = await getToken({
+      // Solo la cookie: no se aceptan tokens por otros encabezados.
+      req: { headers: new Headers({ cookie: req.headers.get("cookie") ?? "" }) },
+      secret,
+      secureCookie: req.nextUrl.protocol === "https:",
+    });
+    if (token?.sub) return NextResponse.next();
   }
-  return NextResponse.next();
-});
+  return NextResponse.redirect(new URL("/acceso", req.nextUrl));
+}
 
 export const config = {
   // Todo excepto: acceso, endpoints de Auth.js, health, recursos estáticos.

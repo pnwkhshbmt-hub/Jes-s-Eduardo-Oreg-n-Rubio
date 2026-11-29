@@ -120,7 +120,7 @@ Ninguna usa `NEXT_PUBLIC_`, así que ninguna llega al navegador.
 | `AUTH_SECRET` | 3 | ≥32 caracteres, cifra la sesión |
 | `AUTH_URL` | 3 | URL pública (fuera de Vercel) |
 | `SUPABASE_URL` | 3 | URL del proyecto |
-| `SUPABASE_SERVICE_ROLE_KEY` | 3 | Solo servidor: login, bootstrap y tareas programadas |
+| `DATABASE_URL` / `DATABASE_SSL` / `DATABASE_SSL_CA` | 4 | Conexión directa (sustituye a la clave service_role) |
 | `SUPABASE_JWT_SECRET` | 3 | Firma de tokens que activan RLS |
 | `SUPABASE_STORAGE_BUCKET` | 3 | Bucket privado (default `academic-files`) |
 | `AI_PROVIDER` / `AI_API_KEY` / `AI_MODEL` | 5 | Proveedor de IA |
@@ -251,3 +251,55 @@ Decisiones tomadas en esta fase:
 - **Archivos**: tipo detectado por contenido (JPEG, PNG, WebP, HEIC/HEIF, PDF),
   15 MiB máx., ruta generada por el servidor, `upsert: false` (el original no
   se sobrescribe), sin política UPDATE en Storage.
+
+## 12. Fase 4 — conexión directa y funciones académicas
+
+### Conexión directa a PostgreSQL (decisión aprobada por el propietario)
+El servidor se conecta con `DATABASE_URL` (pooler de transacciones de
+Supabase). El usuario `postgres` de Supabase tiene BYPASSRLS, así que **nunca**
+se consulta fuera de `src/lib/db/transaction.ts`, que en cada operación:
+
+1. `BEGIN; SET LOCAL ROLE authenticated` (o `service_role` solo para auth);
+2. `set_config('request.jwt.claims' | 'request.jwt.claim.sub', …, true)`;
+3. verifica `current_user` y `auth.uid()` antes de ejecutar;
+4. `COMMIT` o `ROLLBACK`; todo es LOCAL y desaparece al terminar.
+
+`withOwnerTx` (src/lib/db/owner.ts) obtiene el propietario de la sesión
+verificada en el servidor; las operaciones con varias escrituras son atómicas.
+Pruebas: `tests/db/transaction.test.ts` usa un rol equivalente al `postgres` de
+Supabase (BYPASSRLS, no superusuario) e incluye un control que demuestra que sin
+el cambio de rol se verían datos ajenos. `npm run db:verify` repite las
+comprobaciones contra la base real. La aplicación ya no usa la clave
+service_role de Supabase.
+
+### Archivos (límite de 4.5 MB por petición en Vercel)
+El navegador sube el original directo a Storage con una URL firmada de un solo
+uso generada por el servidor; después el servidor lo descarga y verifica
+(tamaño, tipo real por contenido, SHA-256 para duplicados). Si no es válido lo
+elimina. Las descargas usan URLs firmadas de 5 minutos tras verificar sesión.
+**No probado contra Supabase Storage real** (no disponible en este entorno).
+
+### Módulos
+| Módulo | Lógica pura (probada) | Datos | Servicio | Interfaz |
+|---|---|---|---|---|
+| Materias / expediente | `validation/academic.ts` (slug) | `data/academic/subjects.ts` | `services/subjects.ts` | `/materias`, `/materias/[slug]` |
+| Agregar trabajo | `domain/dates.ts` (zona horaria) | `data/academic/assignments.ts` | `services/assignments.ts` | `/agregar` |
+| Mis pendientes | `domain/assignments.ts` (clasificación, orden, tiempo restante) | — | `services/overview.ts` | `/pendientes`, `/pendientes/[id]` |
+| Archivos | `lib/storage/file-validation.ts` | `data/academic/attachments.ts` | `services/attachments.ts` | detalle + `/api/archivos/[id]` |
+| Calificaciones / rendimiento | `domain/grades.ts` (promedios, ponderación, cumplimiento, evolución) | `data/academic/grades.ts` | `services/grades.ts`, `overview.ts` | `/rendimiento`, `/rendimiento/registrar` |
+| Historial | — | `data/academic/activity.ts` | todas las escrituras | detalle de actividad |
+
+### Reglas de negocio
+- **Vencida** = fecha pasada y no completada (calculado). **Urgente** = entrega
+  en ≤ 48 h. Completar una vencida la saca de vencidas.
+- **Sin fecha de entrega** no se inventa: queda "Sin fecha" y al final.
+- Sin hora = fin del día en `APP_TIMEZONE`.
+- **Promedio oficial** solo con calificaciones *registradas*; las *estimadas*
+  se muestran aparte con "~"; las *pendientes de confirmar* nunca promedian.
+- **Ponderación** solo si todas las calificaciones de la materia la tienen; si
+  es mixta, promedio simple y aviso.
+- **Cumplimiento** = completadas / (completadas + vencidas).
+- **Atención**: promedio registrado < 7 o actividades vencidas.
+- **Evolución**: requiere calificaciones en al menos dos meses.
+- Eliminar una actividad pide confirmación, borra sus archivos y conserva su
+  calificación (sin enlace).

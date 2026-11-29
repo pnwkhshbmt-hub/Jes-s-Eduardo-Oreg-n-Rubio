@@ -62,3 +62,18 @@ export function buildStoragePath(ownerId: string, assignmentId: string, fileId: 
   if (![ownerId, assignmentId, fileId].every((v) => uuid.test(v))) throw new Error("Identificador inválido");
   return `${ownerId}/${assignmentId}/${fileId}.${extension}`;
 }
+
+const MIME_BY_EXTENSION: Record<string, AllowedMime> = {
+  jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp",
+  heic: "image/heic", heif: "image/heif", pdf: "application/pdf",
+};
+
+/**
+ * Tipo declarado por el navegador (Safari a veces lo deja vacío para HEIC).
+ * Solo sirve para preparar la subida; el tipo real se verifica después por contenido.
+ */
+export function declaredMime(name: string, type: string): AllowedMime | null {
+  if (type && type in EXTENSION_BY_MIME) return type as AllowedMime;
+  const ext = name.split(".").pop()?.toLowerCase() ?? "";
+  return MIME_BY_EXTENSION[ext] ?? null;
+}

@@ -14,6 +14,10 @@ import { getPool } from "./pool";
  *   4. confirma o revierte; al terminar, rol y claims desaparecen.
  */
 
+/**
+ * Una transacción = una conexión: las consultas dentro de `fn` deben
+ * ejecutarse en secuencia (await), nunca con Promise.all.
+ */
 export interface Tx {
   query<R extends QueryResultRow = QueryResultRow>(text: string, values?: unknown[]): Promise<R[]>;
   /** Primera fila o null. */

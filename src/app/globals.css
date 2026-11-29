@@ -30,6 +30,18 @@
   color-scheme: dark;
 }
 
+/* El foco y los desplazamientos automáticos dejan espacio para la cabecera
+   fija y, en iPhone, para la barra de navegación inferior. */
+html {
+  scroll-padding-top: calc(5rem + env(safe-area-inset-top));
+  scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+}
+@media (min-width: 48rem) {
+  html {
+    scroll-padding-bottom: 1rem;
+  }
+}
+
 html,
 body {
   background-color: var(--color-ink);
