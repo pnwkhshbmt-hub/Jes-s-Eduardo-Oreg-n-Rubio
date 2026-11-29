@@ -1,7 +1,7 @@
 # ORÉGON Intelligence — Arquitectura (Fase 1)
 
-> Estado: **propuesta pendiente de revisión del propietario.**
-> Las decisiones marcadas con 🔶 requieren aprobación antes de la Fase 2/3.
+> Estado: **aprobada por el propietario** (recomendaciones 1–5 de la sección 10).
+> Pendiente: destino de la página de violinista (punto 6).
 
 ## 1. Visión general
 

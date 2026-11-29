@@ -9,16 +9,17 @@ asistente **RUBIO ASSISTANT**. PWA para iPhone y iPad.
 
 | Fase | Estado |
 |---|---|
-| 1. Fundación | ✅ Base técnica lista — arquitectura en revisión |
-| 2. Diseño | Pendiente |
+| 1. Fundación | ✅ Completa |
+| 2. Diseño | ✅ Identidad, acceso, dashboard y navegación |
 | 3. Base de datos y seguridad | Pendiente |
 | 4. Funciones académicas | Pendiente |
 | 5. RUBIO ASSISTANT | Pendiente |
 | 6. Inteligencia y automatización | Pendiente |
 | 7. PWA y optimización | Pendiente |
 
-Todavía no hay autenticación, base de datos ni IA conectadas. La única ruta
-funcional es la página provisional y `GET /api/health`.
+Todavía no hay autenticación, base de datos ni IA conectadas. Las pantallas
+muestran estados honestos ("este módulo aún no está activo") y el formulario de
+acceso valida los datos pero **no concede acceso** hasta la Fase 3.
 
 ## Requisitos
 
@@ -38,6 +39,7 @@ npm run build
 ## Documentación
 
 - [Arquitectura y decisiones pendientes](docs/ARQUITECTURA.md)
+- [Sistema visual](docs/DISENO.md)
 - [Configuración que necesita el propietario](docs/CONFIGURACION.md)
 
 ## Stack
