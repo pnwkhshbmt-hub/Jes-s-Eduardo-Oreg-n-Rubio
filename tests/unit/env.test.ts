@@ -4,6 +4,7 @@ import {
   getAiEnv,
   getAuthEnv,
   getCoreEnv,
+  getDatabaseEnv,
   getIntegrationStatus,
   getSupabaseEnv,
 } from "@/config/env";
@@ -29,17 +30,22 @@ describe("configuración de entorno", () => {
     expect(getAuthEnv({ AUTH_SECRET: secret32 }).AUTH_SECRET).toBe(secret32);
   });
 
-  it("exige URL válida y clave de servicio para Supabase", () => {
-    expect(() =>
-      getSupabaseEnv({ SUPABASE_URL: "no-es-url", SUPABASE_SERVICE_ROLE_KEY: "k" }),
-    ).toThrow(MissingConfigurationError);
+  it("exige URL válida para Supabase Storage", () => {
+    expect(() => getSupabaseEnv({ SUPABASE_URL: "no-es-url", SUPABASE_ANON_KEY: "k" })).toThrow(
+      MissingConfigurationError,
+    );
     const env = getSupabaseEnv({
       SUPABASE_URL: "https://abc.supabase.co",
       SUPABASE_ANON_KEY: "anon",
-      SUPABASE_SERVICE_ROLE_KEY: "k",
       SUPABASE_JWT_SECRET: secret32,
     });
     expect(env.SUPABASE_STORAGE_BUCKET).toBe("academic-files");
+  });
+
+  it("exige una URL postgres:// y verifica TLS por defecto", () => {
+    expect(() => getDatabaseEnv({ DATABASE_URL: "https://x" })).toThrow(MissingConfigurationError);
+    const env = getDatabaseEnv({ DATABASE_URL: "postgresql://u:p@host:6543/postgres" });
+    expect(env.DATABASE_SSL).toBe("verify");
   });
 
   it("valida proveedor de IA y convierte límites numéricos", () => {
@@ -64,7 +70,7 @@ describe("configuración de entorno", () => {
   });
 
   it("reporta el estado de integraciones sin valores", () => {
-    expect(getIntegrationStatus({})).toEqual({ auth: false, supabase: false, ai: false });
+    expect(getIntegrationStatus({})).toEqual({ auth: false, database: false, storage: false, ai: false });
     expect(getIntegrationStatus({ AUTH_SECRET: secret32 }).auth).toBe(true);
   });
 });

@@ -8,7 +8,7 @@ import { Client } from "pg";
  */
 export const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
 
-export async function createTestDatabase(): Promise<{ client: Client; drop: () => Promise<void> }> {
+export async function createTestDatabase(): Promise<{ client: Client; url: string; drop: () => Promise<void> }> {
   if (!TEST_DATABASE_URL) throw new Error("TEST_DATABASE_URL no definido");
   const name = `oregon_test_${process.pid}_${Date.now()}`;
   const admin = new Client({ connectionString: TEST_DATABASE_URL });
@@ -33,6 +33,7 @@ export async function createTestDatabase(): Promise<{ client: Client; drop: () =
 
   return {
     client,
+    url: url.toString(),
     drop: async () => {
       await client.end();
       await admin.query(`drop database ${name} with (force)`);

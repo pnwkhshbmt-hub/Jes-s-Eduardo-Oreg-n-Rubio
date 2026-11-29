@@ -33,10 +33,7 @@ const { CredentialsSigninForTests: CredentialsSignin } = (await import("@/auth")
 
 const CONFIGURED = {
   AUTH_SECRET: "a".repeat(32),
-  SUPABASE_URL: "https://x.supabase.co",
-  SUPABASE_ANON_KEY: "anon",
-  SUPABASE_SERVICE_ROLE_KEY: "service",
-  SUPABASE_JWT_SECRET: "j".repeat(32),
+  DATABASE_URL: "postgresql://u:p@localhost:6543/postgres",
 };
 
 function form(data: Record<string, string>) {

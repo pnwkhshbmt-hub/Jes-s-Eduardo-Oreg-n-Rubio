@@ -3,24 +3,21 @@
  *
  *   npm run test:e2e   (requiere PostgreSQL local: TEST_DATABASE_URL)
  *
- * Levanta: base de datos desechable con todas las migraciones → sustituto
- * de PostgREST → `next start` (compilación de producción) → Chromium en
+ * Levanta: base de datos desechable con todas las migraciones → `next start`
+ * (compilación de producción) conectado como un usuario equivalente al
+ * "postgres" de Supabase (BYPASSRLS) → Chromium en
  * tamaño iPhone. Verifica el flujo real de inicio de sesión, cookies,
  * protección de rutas, cierre de sesión y bloqueo progresivo.
  */
 import { spawn } from "node:child_process";
 import assert from "node:assert/strict";
 import { chromium, devices } from "playwright";
-import { createClient } from "@supabase/supabase-js";
 import { createTestDatabase } from "../db/harness";
-import { startFakePostgrest } from "./fake-postgrest";
 import { hashPassword } from "../../src/lib/auth/password";
 import { INITIAL_SUBJECTS } from "../../src/config/subjects";
 
-const PG_PORT = 54331;
 const APP_PORT = 3124;
 const APP = `http://127.0.0.1:${APP_PORT}`;
-const KEYS = { anonKey: "test-anon-key", serviceKey: "test-service-key", jwtSecret: "j".repeat(48) };
 const PASSWORD = "Violín-Concertino-26";
 
 const step = (msg: string) => console.log(`  ✓ ${msg}`);
@@ -37,8 +34,9 @@ async function waitFor(url: string, ms = 30_000) {
 }
 
 async function main() {
-  const { client: db, drop } = await createTestDatabase();
-  const rest = await startFakePostgrest({ db, port: PG_PORT, ...KEYS });
+  const { client: db, url, drop } = await createTestDatabase();
+  const appDbUrl = new URL(url);
+  appDbUrl.username = "supabase_like_postgres";
   if (await fetch(`${APP}/api/health`).then(() => true, () => false)) {
     throw new Error(`El puerto ${APP_PORT} ya está ocupado: detén ese servidor antes de la prueba.`);
   }
@@ -50,10 +48,8 @@ async function main() {
       NODE_ENV: "production",
       AUTH_SECRET: "a".repeat(48),
       AUTH_TRUST_HOST: "true",
-      SUPABASE_URL: `http://127.0.0.1:${PG_PORT}`,
-      SUPABASE_ANON_KEY: KEYS.anonKey,
-      SUPABASE_SERVICE_ROLE_KEY: KEYS.serviceKey,
-      SUPABASE_JWT_SECRET: KEYS.jwtSecret,
+      DATABASE_URL: appDbUrl.toString(),
+      DATABASE_SSL: "disable",
     },
     stdio: ["ignore", "ignore", "inherit"],
   });
@@ -62,24 +58,15 @@ async function main() {
   try {
     await waitFor(`${APP}/api/health`);
 
-    // Inicialización del propietario por la misma vía que el script (RPC + service_role).
-    const admin = createClient(`http://127.0.0.1:${PG_PORT}`, KEYS.serviceKey, { auth: { persistSession: false } });
-    const created = await admin.rpc("admin_create_owner", {
-      p_username: "jesus",
-      p_display_name: "Jesús Eduardo",
-      p_password_hash: await hashPassword(PASSWORD),
-    });
-    assert.ifError(created.error);
-    const seeded = await admin.rpc("admin_seed_subjects", { p_owner_id: created.data, p_subjects: INITIAL_SUBJECTS });
-    assert.equal(seeded.data, 12);
-    step("propietario creado vía RPC con hash Argon2id y 12 materias");
-
-    // La clave anon con un JWT de usuario NO puede ejecutar funciones administrativas.
-    const anonTry = await createClient(`http://127.0.0.1:${PG_PORT}`, KEYS.anonKey, {
-      auth: { persistSession: false },
-    }).rpc("auth_get_owner_credentials", { p_username: "jesus" });
-    assert.ok(anonTry.error, "anon no debe acceder a credenciales");
-    step("la clave anon no puede leer credenciales");
+    // Inicialización del propietario por la misma vía que el script (transacción service_role).
+    await db.query("BEGIN; SET LOCAL ROLE service_role");
+    const ownerId = (
+      await db.query("select public.admin_create_owner('jesus', 'Jesús Eduardo', $1) as id", [await hashPassword(PASSWORD)])
+    ).rows[0].id;
+    const seeded = (await db.query("select public.admin_seed_subjects($1, $2) as n", [ownerId, JSON.stringify(INITIAL_SUBJECTS)])).rows[0].n;
+    await db.query("COMMIT");
+    assert.equal(seeded, 12);
+    step("propietario creado con hash Argon2id y 12 materias");
 
     const ctx = await browser.newContext({ ...devices["iPhone 15 Pro"] });
     const page = await ctx.newPage();
@@ -166,7 +153,6 @@ async function main() {
   } finally {
     await browser.close();
     if (app.pid) process.kill(-app.pid, "SIGTERM");
-    rest.close();
     await drop();
   }
 }

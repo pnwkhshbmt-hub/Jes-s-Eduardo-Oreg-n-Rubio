@@ -12,6 +12,18 @@ $$;
 
 create schema auth;
 grant usage on schema auth to anon, authenticated, service_role;
+
+-- Réplica del usuario "postgres" de Supabase: NO es superusuario, pero tiene
+-- BYPASSRLS y pertenece a authenticated y service_role. Es el usuario de la
+-- cadena de conexión directa, así que las pruebas reproducen ese riesgo.
+do $$
+begin
+  if not exists (select 1 from pg_roles where rolname = 'supabase_like_postgres') then
+    create role supabase_like_postgres login bypassrls nosuperuser;
+  end if;
+end;
+$$;
+grant authenticated, service_role to supabase_like_postgres;
 create function auth.uid() returns uuid language sql stable as $$
   select nullif(current_setting('request.jwt.claims', true)::jsonb ->> 'sub', '')::uuid
 $$;
@@ -36,3 +48,7 @@ create function storage.foldername(name text) returns text[] language sql immuta
   select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1]
 $$;
 grant execute on function storage.foldername(text) to authenticated;
+
+-- Como en Supabase, el usuario "postgres" puede consultar el catálogo de buckets.
+grant usage on schema storage to supabase_like_postgres;
+grant select on storage.buckets to supabase_like_postgres;

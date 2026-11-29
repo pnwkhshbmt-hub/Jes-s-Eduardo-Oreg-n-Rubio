@@ -30,13 +30,25 @@ export const authEnvSchema = z.object({
   AUTH_URL: z.url().optional(),
 });
 
+/**
+ * Conexión directa a PostgreSQL (Supabase). Toda consulta de la aplicación
+ * pasa por src/lib/db/transaction.ts, que fija rol y usuario por transacción.
+ */
+export const databaseEnvSchema = z.object({
+  /** Cadena de conexión (pooler de transacciones de Supabase, puerto 6543). */
+  DATABASE_URL: z.string().regex(/^postgres(ql)?:\/\//, "Debe ser una URL postgres://"),
+  /** "verify" (por defecto) valida el certificado; "disable" solo para la BD local de pruebas. */
+  DATABASE_SSL: z.enum(["verify", "disable"]).default("verify"),
+  /** Certificado CA de Supabase en PEM (los saltos de línea pueden ir como \n). */
+  DATABASE_SSL_CA: z.string().optional(),
+});
+
+/** Supabase Storage (archivos). */
 export const supabaseEnvSchema = z.object({
   SUPABASE_URL: z.url(),
   /** Clave pública del proyecto (anon / publishable). La exige la pasarela de Supabase. */
   SUPABASE_ANON_KEY: nonEmpty,
-  /** Clave de servicio: SOLO servidor. Nunca exponer al cliente. */
-  SUPABASE_SERVICE_ROLE_KEY: nonEmpty,
-  /** Secreto JWT del proyecto, para firmar tokens que activan RLS. */
+  /** Secreto JWT del proyecto, para firmar tokens que activan RLS en Storage. */
   SUPABASE_JWT_SECRET: z.string().min(32),
   SUPABASE_STORAGE_BUCKET: nonEmpty.default("academic-files"),
 });
@@ -53,6 +65,7 @@ export const aiEnvSchema = z.object({
 
 export type CoreEnv = z.infer<typeof coreEnvSchema>;
 export type AuthEnv = z.infer<typeof authEnvSchema>;
+export type DatabaseEnv = z.infer<typeof databaseEnvSchema>;
 export type SupabaseEnv = z.infer<typeof supabaseEnvSchema>;
 export type AiEnv = z.infer<typeof aiEnvSchema>;
 
@@ -98,6 +111,8 @@ export const getCoreEnv = (source: Source = process.env): CoreEnv =>
   parse("core", coreEnvSchema, source);
 export const getAuthEnv = (source: Source = process.env): AuthEnv =>
   parse("auth", authEnvSchema, source);
+export const getDatabaseEnv = (source: Source = process.env): DatabaseEnv =>
+  parse("database", databaseEnvSchema, source);
 export const getSupabaseEnv = (source: Source = process.env): SupabaseEnv =>
   parse("supabase", supabaseEnvSchema, source);
 export const getAiEnv = (source: Source = process.env): AiEnv =>
@@ -108,7 +123,8 @@ export function getIntegrationStatus(source: Source = process.env) {
   const ok = (schema: z.ZodType) => schema.safeParse(normalize(source)).success;
   return {
     auth: ok(authEnvSchema),
-    supabase: ok(supabaseEnvSchema),
+    database: ok(databaseEnvSchema),
+    storage: ok(supabaseEnvSchema),
     ai: ok(aiEnvSchema),
   } as const;
 }

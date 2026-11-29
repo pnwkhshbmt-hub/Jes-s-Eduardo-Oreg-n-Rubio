@@ -28,7 +28,7 @@ export async function signInAction(_prev: SignInState, formData: FormData): Prom
   }
 
   const status = getIntegrationStatus();
-  if (!status.auth || !status.supabase) {
+  if (!status.auth || !status.database) {
     return {
       status: "unavailable",
       message: "El acceso no está configurado en este servidor. Revisa docs/CONFIGURACION.md.",

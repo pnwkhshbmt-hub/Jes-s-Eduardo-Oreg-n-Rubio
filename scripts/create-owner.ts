@@ -4,26 +4,19 @@
  *   npm run owner:create            → crea la cuenta (solo si no existe ninguna)
  *   npm run owner:create -- --reset → cambia la contraseña del propietario
  *
- * · Se ejecuta en TU computadora, con .env.local (necesita la service_role).
+ * · Se ejecuta en TU computadora, con .env.local (usa DATABASE_URL).
+ * · Todo ocurre en UNA transacción con rol service_role: o se crean
+ *   propietario, preferencias y materias, o no se crea nada.
  * · La contraseña se escribe en la terminal sin mostrarse; nunca se pasa por
  *   argumentos, variables de entorno ni archivos.
  * · Solo se envía a Supabase el hash Argon2id.
  */
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
-import { createClient } from "@supabase/supabase-js";
+import { connect } from "./lib/db";
 import { INITIAL_SUBJECTS } from "../src/config/subjects";
 import { hashPassword } from "../src/lib/auth/password";
 import { passwordPolicy, usernameSchema } from "../src/validation/password-policy";
-
-function requireEnv(name: string): string {
-  const value = process.env[name];
-  if (!value) {
-    console.error(`Falta la variable ${name} en .env.local`);
-    process.exit(1);
-  }
-  return value;
-}
 
 /** Pregunta en la terminal; con `hidden` no se muestran los caracteres. */
 async function ask(question: string, hidden = false): Promise<string> {
@@ -45,10 +38,6 @@ async function ask(question: string, hidden = false): Promise<string> {
 
 async function main() {
   const reset = process.argv.includes("--reset");
-  const db = createClient(requireEnv("SUPABASE_URL"), requireEnv("SUPABASE_SERVICE_ROLE_KEY"), {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-
   console.log(reset ? "\nCambio de contraseña del propietario\n" : "\nCreación del propietario — ORÉGON Intelligence\n");
 
   const username = usernameSchema.safeParse(await ask("Usuario: "));
@@ -64,30 +53,29 @@ async function main() {
 
   const passwordHash = await hashPassword(password);
 
-  if (reset) {
-    const { error } = await db.rpc("admin_set_owner_password", {
-      p_username: username.data,
-      p_password_hash: passwordHash,
-    });
-    if (error) throw new Error(error.message);
-    console.log("\n✓ Contraseña actualizada. Los bloqueos de acceso se reiniciaron.");
-    return;
+  const db = await connect();
+  try {
+    await db.query("BEGIN; SET LOCAL ROLE service_role");
+    if (reset) {
+      await db.query("select public.admin_set_owner_password($1, $2)", [username.data, passwordHash]);
+      await db.query("COMMIT");
+      console.log("\n✓ Contraseña actualizada. Los bloqueos de acceso se reiniciaron.");
+      return;
+    }
+    const ownerId = (
+      await db.query("select public.admin_create_owner($1, $2, $3) as id", [username.data, displayName, passwordHash])
+    ).rows[0].id as string;
+    const seeded = (
+      await db.query("select public.admin_seed_subjects($1, $2) as n", [ownerId, JSON.stringify(INITIAL_SUBJECTS)])
+    ).rows[0].n as number;
+    await db.query("COMMIT");
+    console.log(`\n✓ Propietario creado (${username.data}). Materias registradas: ${seeded}.`);
+  } catch (e) {
+    await db.query("ROLLBACK").catch(() => {});
+    throw e;
+  } finally {
+    await db.end();
   }
-
-  const { data: ownerId, error } = await db.rpc("admin_create_owner", {
-    p_username: username.data,
-    p_display_name: displayName,
-    p_password_hash: passwordHash,
-  });
-  if (error) throw new Error(error.message);
-
-  const seeded = await db.rpc("admin_seed_subjects", {
-    p_owner_id: ownerId,
-    p_subjects: INITIAL_SUBJECTS,
-  });
-  if (seeded.error) throw new Error(`Propietario creado, pero falló la siembra de materias: ${seeded.error.message}`);
-
-  console.log(`\n✓ Propietario creado (${username.data}). Materias registradas: ${seeded.data}.`);
 }
 
 main().catch((e: Error) => {

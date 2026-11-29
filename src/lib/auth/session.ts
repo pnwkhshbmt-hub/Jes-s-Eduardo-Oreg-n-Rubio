@@ -21,7 +21,7 @@ export const getOwnerSession = cache(async (): Promise<OwnerSession | null> => {
   // Nunca prerenderizar en la compilación algo que dependa de la sesión.
   await connection();
   const status = getIntegrationStatus();
-  if (!status.auth || !status.supabase) return null;
+  if (!status.auth || !status.database) return null;
   const session = await auth();
   const ownerId = session?.user?.id;
   if (!ownerId) return null;

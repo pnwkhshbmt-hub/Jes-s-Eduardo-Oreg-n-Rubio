@@ -13,7 +13,8 @@
     "check": "npm run lint && npm run typecheck && npm run test",
     "test:db": "TEST_DATABASE_URL=${TEST_DATABASE_URL:-postgres://postgres@localhost:54329/postgres} vitest run tests/db",
     "owner:create": "tsx --env-file=.env.local scripts/create-owner.ts",
-    "test:e2e": "TEST_DATABASE_URL=${TEST_DATABASE_URL:-postgres://postgres@localhost:54329/postgres} tsx tests/e2e/auth-flow.e2e.ts"
+    "test:e2e": "TEST_DATABASE_URL=${TEST_DATABASE_URL:-postgres://postgres@localhost:54329/postgres} tsx tests/e2e/auth-flow.e2e.ts",
+    "db:verify": "tsx --env-file=.env.local scripts/db-verify.ts"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.2.2",
@@ -21,6 +22,7 @@
     "jose": "^6.2.18",
     "next": "16.4.6",
     "next-auth": "5.0.0-beta.32",
+    "pg": "^8.23.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "server-only": "^0.0.1",
@@ -34,7 +36,6 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
-    "pg": "^8.23.1",
     "playwright": "1.63.0",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.15",
