@@ -1,11 +1,16 @@
 import type { Metadata } from "next";
 import { OregonMark } from "@/components/brand/marks";
 import { brand } from "@/config/brand";
+import { redirect } from "next/navigation";
+import { getOwnerSession } from "@/lib/auth/session";
 import { SignInForm } from "./sign-in-form";
 
 export const metadata: Metadata = { title: "Acceso" };
 
-export default function SignInPage() {
+export default async function SignInPage() {
+  // Con sesión válida no tiene sentido mostrar el acceso.
+  if (await getOwnerSession()) redirect("/");
+
   return (
     <main className="flex min-h-dvh items-center justify-center bg-[radial-gradient(ellipse_80%_55%_at_50%_0%,color-mix(in_srgb,var(--color-gold)_9%,transparent),transparent)] px-5 py-[max(2rem,env(safe-area-inset-top))]">
       {/* Halo dorado como fondo: no crea elementos fuera del viewport. */}

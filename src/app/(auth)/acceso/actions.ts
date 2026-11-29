@@ -1,36 +1,57 @@
 "use server";
 
+import { AuthError, CredentialsSignin } from "next-auth";
+import { signIn } from "@/auth";
+import { getIntegrationStatus } from "@/config/env";
 import { signInSchema, type SignInState } from "@/validation/auth";
 
+const INVALID = "Usuario o contraseña incorrectos.";
+const LOCKED = "Demasiados intentos fallidos. Espera unos minutos antes de volver a intentarlo.";
+
 /**
- * Acción de inicio de sesión.
- *
- * Fase 2: valida la forma de los datos y responde con honestidad que el
- * acceso aún no está habilitado. La verificación real (Auth.js + Argon2id +
- * límite de intentos) se conecta aquí en la Fase 3. Nunca concede acceso.
+ * Inicio de sesión. La verificación real (Argon2id + bloqueo progresivo)
+ * ocurre en el Credentials Provider (src/auth.ts). Los mensajes son
+ * genéricos: nunca revelan si el usuario existe.
  */
 export async function signInAction(_prev: SignInState, formData: FormData): Promise<SignInState> {
-  const parsed = signInSchema.safeParse({
-    username: formData.get("username"),
-    password: formData.get("password"),
-  });
+  const rawUsername = formData.get("username");
+  const username = typeof rawUsername === "string" ? rawUsername.slice(0, 64) : undefined;
 
-  const username = typeof formData.get("username") === "string" ? String(formData.get("username")).slice(0, 64) : undefined;
-
+  const parsed = signInSchema.safeParse({ username: rawUsername, password: formData.get("password") });
   if (!parsed.success) {
     const fieldErrors: SignInState["fieldErrors"] = {};
     for (const issue of parsed.error.issues) {
       const key = issue.path[0];
-      if ((key === "username" || key === "password") && !fieldErrors[key]) {
-        fieldErrors[key] = issue.message;
-      }
+      if ((key === "username" || key === "password") && !fieldErrors[key]) fieldErrors[key] = issue.message;
     }
     return { status: "invalid", fieldErrors, username };
   }
 
-  return {
-    status: "unavailable",
-    message: "El acceso se habilitará cuando se configure la autenticación (Fase 3).",
-    username: parsed.data.username,
-  };
+  const status = getIntegrationStatus();
+  if (!status.auth || !status.supabase) {
+    return {
+      status: "unavailable",
+      message: "El acceso no está configurado en este servidor. Revisa docs/CONFIGURACION.md.",
+      username: parsed.data.username,
+    };
+  }
+
+  try {
+    // En caso de éxito lanza una redirección de Next.js (se propaga abajo).
+    await signIn("credentials", { ...parsed.data, redirectTo: "/" });
+  } catch (error) {
+    if (error instanceof CredentialsSignin) {
+      return {
+        status: "error",
+        message: error.code === "locked" ? LOCKED : INVALID,
+        username: parsed.data.username,
+      };
+    }
+    if (error instanceof AuthError) {
+      console.error("[auth] Error de inicio de sesión:", error.type);
+      return { status: "error", message: "No se pudo iniciar sesión. Intenta de nuevo.", username: parsed.data.username };
+    }
+    throw error;
+  }
+  return { status: "idle" };
 }

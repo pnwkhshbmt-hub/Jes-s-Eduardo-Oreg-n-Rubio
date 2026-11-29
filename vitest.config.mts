@@ -14,6 +14,8 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    // next-auth importa "next/server" sin extensión: Vite debe resolverlo.
+    server: { deps: { inline: ["next-auth", "@auth/core"] } },
     include: ["tests/**/*.test.ts"],
   },
 });

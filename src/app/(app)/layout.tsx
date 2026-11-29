@@ -1,11 +1,13 @@
 import { AppHeader } from "@/components/layout/app-header";
 import { PrimaryNav } from "@/components/layout/primary-nav";
+import { requireOwner } from "@/lib/auth/session";
 
 /**
- * Área de la aplicación. En la Fase 3 este layout verificará la sesión del
- * propietario en el servidor (además de proxy.ts) antes de renderizar.
+ * Área protegida. Verifica la sesión en el servidor antes de renderizar
+ * (además del proxy). Sin sesión válida → /acceso.
  */
-export default function AppLayout({ children }: LayoutProps<"/">) {
+export default async function AppLayout({ children }: LayoutProps<"/">) {
+  await requireOwner();
   return (
     <div className="flex min-h-dvh flex-col md:pl-24">
       <AppHeader />

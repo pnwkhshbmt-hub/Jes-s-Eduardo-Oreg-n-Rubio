@@ -216,3 +216,38 @@ duplicados, texto OCR), `grades` (valor, máximo, ponderación, `source`),
 6. **Contenido previo del README** (página de violinista): se conservó intacto
    en `docs/legacy/pagina-oficial-violinista.md`. Indicar si debe vivir en otro
    repositorio o eliminarse.
+
+## 11. Implementación de la Fase 3
+
+| Pieza | Archivo |
+|---|---|
+| Esquema (13 tablas, FKs compuestas por propietario) | `supabase/migrations/20261129000100_core_schema.sql` |
+| RLS, permisos, esquema `private`, funciones de auth | `supabase/migrations/20261129000200_security.sql` |
+| Bucket privado y políticas de Storage | `supabase/migrations/20261129000300_storage.sql` |
+| Auth.js (Credentials, JWT, 7 días) | `src/auth.ts`, `src/auth.config.ts` |
+| Verificación de credenciales (inyectable) | `src/lib/auth/authorize.ts` |
+| Argon2id (19 MiB, t=2, p=1) | `src/lib/auth/password.ts` |
+| Bloqueo progresivo (usuario 5 / IP 20 fallos) | `src/lib/auth/rate-limit.ts` |
+| Comprobación optimista | `src/proxy.ts` |
+| Verificación autoritativa (DAL) | `src/lib/auth/session.ts` → `requireOwner()` |
+| Cliente bajo RLS (JWT de 5 min) | `src/lib/supabase/owner.ts`, `rls-token.ts` |
+| Cliente service_role (solo auth) | `src/lib/supabase/admin.ts`, `src/data/auth-repository.ts` |
+| Archivos: validación por firma de bytes, subida, URL firmada | `src/lib/storage/*` |
+| Alta del propietario | `scripts/create-owner.ts` |
+
+Decisiones tomadas en esta fase:
+- **Integridad entre propietarios** con llaves foráneas compuestas
+  `(id, owner_id)`: aun con un error en el código o en RLS, la base de datos
+  no permite enlazar una actividad propia a una materia ajena.
+- **"Vencida" no es un estado almacenado**; se calcula. El estado `completed`
+  exige `completed_at` (CHECK), así que no pueden confundirse.
+- **Credenciales fuera de la API**: `private.credentials` no está expuesto;
+  solo funciones `SECURITY DEFINER` ejecutables por `service_role`.
+- **Un solo propietario** garantizado por `admin_create_owner` (bloqueo de
+  tabla + verificación).
+- **Sesión**: cookie JWT cifrada de Auth.js (HttpOnly, SameSite=Lax, Secure en
+  HTTPS), 7 días con renovación diaria. Cada página verifica además que el
+  perfil siga existiendo.
+- **Archivos**: tipo detectado por contenido (JPEG, PNG, WebP, HEIC/HEIF, PDF),
+  15 MiB máx., ruta generada por el servidor, `upsert: false` (el original no
+  se sobrescribe), sin política UPDATE en Storage.

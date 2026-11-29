@@ -75,3 +75,10 @@ export const IconCheck = (p: IconProps) => (
     <path d="m8.5 12.25 2.25 2.25 4.75-4.75" />
   </svg>
 );
+
+export const IconSignOut = (p: IconProps) => (
+  <svg {...base} {...p}>
+    <path d="M14 4.5h3.5a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H14" />
+    <path d="M10 8 6 12l4 4M6 12h9.5" />
+  </svg>
+);

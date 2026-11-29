@@ -1,15 +1,17 @@
 import { connection } from "next/server";
 import { ActionGrid } from "@/components/features/action-grid";
 import { StateView } from "@/components/ui/state-view";
-import { getCoreEnv, getIntegrationStatus } from "@/config/env";
+import { getCoreEnv } from "@/config/env";
 import { formatLongDate, greetingFor } from "@/lib/dates/greeting";
+import { requireOwner } from "@/lib/auth/session";
 
 export default async function DashboardPage() {
   // El saludo depende de la hora actual: renderizar en cada petición.
   await connection();
+  const owner = await requireOwner();
+  const firstName = owner.name.trim().split(/\s+/)[0] ?? "";
   const { APP_TIMEZONE } = getCoreEnv();
   const now = new Date();
-  const integrations = getIntegrationStatus();
 
   return (
     <div className="flex flex-col gap-10">
@@ -18,7 +20,13 @@ export default async function DashboardPage() {
           {formatLongDate(now, APP_TIMEZONE)}
         </span>
         <h1 className="font-display text-4xl font-light text-ivory sm:text-5xl">
-          {greetingFor(now, APP_TIMEZONE)}, <span className="text-gold">Jesús</span>.
+          {greetingFor(now, APP_TIMEZONE)}
+          {firstName && (
+            <>
+              , <span className="text-gold">{firstName}</span>
+            </>
+          )}
+          .
         </h1>
       </section>
 
@@ -26,16 +34,12 @@ export default async function DashboardPage() {
         <h2 id="resumen" className="text-[0.65rem] tracking-[0.32em] text-mist uppercase">
           Resumen de pendientes
         </h2>
-        {integrations.supabase ? (
-          // Fase 4: aquí se mostrará el conteo real (urgentes, próximas, vencidas).
-          <StateView kind="empty" title="Resumen en preparación" description="La consulta de pendientes se habilita en la Fase 4." />
-        ) : (
-          <StateView
-            kind="empty"
-            title="Sin información todavía"
-            description="El resumen aparecerá cuando la base de datos esté conectada."
-          />
-        )}
+        {/* Fase 4: conteo real de urgentes, próximas y vencidas. */}
+        <StateView
+          kind="empty"
+          title="Sin información todavía"
+          description="El resumen de pendientes se habilita con el registro de actividades (Fase 4)."
+        />
       </section>
 
       <section aria-label="Acciones principales">

@@ -35,6 +35,7 @@ describe("configuración de entorno", () => {
     ).toThrow(MissingConfigurationError);
     const env = getSupabaseEnv({
       SUPABASE_URL: "https://abc.supabase.co",
+      SUPABASE_ANON_KEY: "anon",
       SUPABASE_SERVICE_ROLE_KEY: "k",
       SUPABASE_JWT_SECRET: secret32,
     });

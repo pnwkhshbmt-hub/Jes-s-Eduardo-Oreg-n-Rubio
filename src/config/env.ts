@@ -32,6 +32,8 @@ export const authEnvSchema = z.object({
 
 export const supabaseEnvSchema = z.object({
   SUPABASE_URL: z.url(),
+  /** Clave pública del proyecto (anon / publishable). La exige la pasarela de Supabase. */
+  SUPABASE_ANON_KEY: nonEmpty,
   /** Clave de servicio: SOLO servidor. Nunca exponer al cliente. */
   SUPABASE_SERVICE_ROLE_KEY: nonEmpty,
   /** Secreto JWT del proyecto, para firmar tokens que activan RLS. */
