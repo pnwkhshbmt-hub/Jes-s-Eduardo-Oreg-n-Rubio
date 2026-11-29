@@ -1,7 +1,6 @@
 import "server-only";
-import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
-import { getStore } from "@netlify/blobs";
 import { getAuthEnv } from "@/config/env";
 
 /**
@@ -9,7 +8,7 @@ import { getAuthEnv } from "@/config/env";
  * del hosting), CIFRADA con AES-256-GCM. La clave se deriva de AUTH_SECRET,
  * que nunca sale del servidor.
  *
- * Almacén: Netlify Blobs (privado, solo accesible por el código del sitio).
+ * Almacén: Netlify Blobs vía la función propia /api/oregon-config.
  * En pruebas o local: un archivo indicado por OREGON_CONFIG_FILE.
  */
 interface Store {
@@ -31,22 +30,34 @@ function fileStore(path: string): Store {
   };
 }
 
-function blobStore(): Store | null {
-  try {
-    const s = getStore({ name: "oregon-config", consistency: "strong" });
-    return {
-      get: (k) => s.get(k, { type: "text" }),
-      set: async (k, v) => {
-        await s.set(k, v);
-      },
-    };
-  } catch {
-    return null; // fuera de Netlify no hay almacén
-  }
+/**
+ * En Netlify: la función netlify/functions/oregon-config.mts guarda el valor
+ * (ya cifrado) en Netlify Blobs. Las llamadas a Blobs desde el runtime de
+ * Next.js no respondían, por eso se usa esa función propia.
+ */
+function netlifyStore(): Store | null {
+  const base = process.env.AUTH_URL ?? process.env.URL;
+  const secret = process.env.AUTH_SECRET;
+  if (!(process.env.NETLIFY_BLOBS_CONTEXT || process.env.NETLIFY) || !base || !secret) return null;
+  const auth = `Bearer ${createHmac("sha256", secret).update("oregon-config-v1").digest("hex")}`;
+  const rawFetch = (globalThis as { _nextOriginalFetch?: typeof fetch })._nextOriginalFetch ?? fetch;
+  const url = (k: string) => `${base.replace(/\/$/, "")}/api/oregon-config?key=${encodeURIComponent(k)}`;
+  return {
+    async get(k) {
+      const r = await rawFetch(url(k), { headers: { authorization: auth }, cache: "no-store" });
+      if (r.status === 404) return null;
+      if (!r.ok) throw new Error(`almacén respondió ${r.status}`);
+      return r.text();
+    },
+    async set(k, v) {
+      const r = await rawFetch(url(k), { method: "PUT", headers: { authorization: auth }, body: v, cache: "no-store" });
+      if (!r.ok) throw new Error(`almacén respondió ${r.status}`);
+    },
+  };
 }
 
 function store(): Store | null {
-  return process.env.OREGON_CONFIG_FILE ? fileStore(process.env.OREGON_CONFIG_FILE) : blobStore();
+  return process.env.OREGON_CONFIG_FILE ? fileStore(process.env.OREGON_CONFIG_FILE) : netlifyStore();
 }
 
 export function canStoreSecrets(): boolean {
@@ -82,6 +93,25 @@ export function decryptValue(purpose: string, sealed: string): string | null {
 }
 
 const cache = new Map<string, string>();
+/** Último error del almacén (para diagnóstico en la configuración inicial). */
+export let lastStoreError: string | null = null;
+
+/** Ninguna lectura del almacén puede bloquear la aplicación. */
+function withTimeout<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error(`${what}: sin respuesta en ${ms / 1000} s`)), ms);
+    p.then(
+      (v) => {
+        clearTimeout(t);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(t);
+        reject(e);
+      },
+    );
+  });
+}
 
 export async function getSecret(name: string): Promise<string | null> {
   const cached = cache.get(name);
@@ -90,10 +120,12 @@ export async function getSecret(name: string): Promise<string | null> {
   if (!s) return null;
   let value: string | null = null;
   try {
-    const sealed = await s.get(name);
+    const sealed = await withTimeout(s.get(name), 4000, "Lectura del almacén");
+    lastStoreError = null;
     value = sealed ? decryptValue(name, sealed) : null;
   } catch (e) {
-    console.error("[config] No se pudo leer la configuración guardada:", (e as Error).message);
+    lastStoreError = (e as Error).message;
+    console.error("[config] No se pudo leer la configuración guardada:", lastStoreError);
     return null;
   }
   // Solo se recuerda un valor existente: "aún no configurado" se vuelve a consultar.
@@ -104,6 +136,6 @@ export async function getSecret(name: string): Promise<string | null> {
 export async function setSecret(name: string, value: string): Promise<void> {
   const s = store();
   if (!s) throw new Error("No hay almacén de configuración disponible.");
-  await s.set(name, encryptValue(name, value));
+  await withTimeout(s.set(name, encryptValue(name, value)), 8000, "Escritura en el almacén");
   cache.set(name, value);
 }

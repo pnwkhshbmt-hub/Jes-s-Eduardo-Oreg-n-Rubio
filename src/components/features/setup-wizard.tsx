@@ -114,6 +114,7 @@ export function SetupWizard() {
         ) : (
           <FormMessage status="error" message={status.database.error} />
         )}
+        {status.storeError && <p className="text-xs text-mist">Diagnóstico del almacén: {status.storeError}</p>}
         {!dbOk && !(status.database.ok === false && status.database.missing && status.canPasteDatabaseUrl) && (
           <Button type="button" variant="ghost" onClick={() => refresh()} disabled={pending}>Reintentar</Button>
         )}

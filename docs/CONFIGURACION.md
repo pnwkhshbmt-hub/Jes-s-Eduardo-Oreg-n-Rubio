@@ -6,11 +6,13 @@
 >
 > **Lo único que falta (sin terminal):**
 > 1. Crear el proyecto gratuito en https://supabase.com.
-> 2. Copiar la cadena de **Connect → Transaction pooler** (con tu contraseña) y
->    agregarla en Netlify → *Project configuration → Environment variables* como
->    `DATABASE_URL` (marcada como secreta).
-> 3. Publicar de nuevo y abrir https://oregon-intelligence.netlify.app/configurar
->    con el código de configuración: prepara la base de datos, la verifica y crea tu cuenta.
+> 2. Copiar la cadena de **Connect → Transaction pooler** (con tu contraseña).
+> 3. Abrir https://oregon-intelligence.netlify.app/configurar con el código de
+>    configuración y pegar la cadena en "Guardar y conectar". Se prueba la
+>    conexión y se guarda **cifrada** (AES-256-GCM) en Netlify Blobs mediante la
+>    función `oregon-config` (autenticada con HMAC; solo acepta `DATABASE_URL`).
+>    Una variable de entorno `DATABASE_URL` en Netlify tiene prioridad si existe.
+> 4. En la misma página: preparar la base de datos, verificarla y crear tu cuenta.
 >
 > Las secciones siguientes describen la alternativa con terminal (scripts).
 

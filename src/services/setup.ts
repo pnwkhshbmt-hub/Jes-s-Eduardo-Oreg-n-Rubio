@@ -4,6 +4,7 @@ import { Client } from "pg";
 import { getDatabaseEnv, getSetupEnv, getIntegrationStatus, MissingConfigurationError, type DatabaseEnv } from "@/config/env";
 import { resolveDatabaseEnv } from "@/lib/config/database";
 import { canStoreSecrets, setSecret } from "@/lib/config/secret-store";
+import * as secretStore from "@/lib/config/secret-store";
 import { applyMigrations, pendingMigrations, type MigrationReport } from "@/lib/db/migrate";
 import { verifyDatabase, type Check } from "@/lib/db/verify";
 import { createOwner, ownerExists } from "@/lib/db/bootstrap";
@@ -63,6 +64,8 @@ async function withAdmin<T>(fn: (db: Client) => Promise<T>, override?: DatabaseE
 
 export interface SetupStatus {
   database: { ok: true } | { ok: false; error: string; missing: boolean };
+  /** Error del almacén de configuración, si lo hubo (diagnóstico). */
+  storeError?: string | null;
   /** Se puede pegar la dirección de la base de datos aquí (sin panel del hosting). */
   canPasteDatabaseUrl: boolean;
   pending: string[];
@@ -85,6 +88,7 @@ export async function getSetupStatus(): Promise<SetupStatus> {
     return {
       database: { ok: false, error: explainConnectionError(e), missing },
       canPasteDatabaseUrl: !process.env.DATABASE_URL && canStoreSecrets(),
+      storeError: secretStore.lastStoreError,
       pending: [],
       ownerExists: false,
       checks: [],
@@ -138,7 +142,11 @@ export async function saveDatabaseUrl(raw: string): Promise<{ ok: true } | { ok:
   } catch (e) {
     return { ok: false, error: explainConnectionError(e) };
   }
-  await setSecret("DATABASE_URL", checked.url);
+  try {
+    await setSecret("DATABASE_URL", checked.url);
+  } catch (e) {
+    return { ok: false, error: `No se pudo guardar: ${(e as Error).message}` };
+  }
   return { ok: true };
 }
 
