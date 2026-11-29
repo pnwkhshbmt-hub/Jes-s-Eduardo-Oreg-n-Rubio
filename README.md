@@ -22,6 +22,10 @@ probados contra PostgreSQL local (mismas migraciones, roles de Supabase
 emulados). Falta conectar tu proyecto real de Supabase. Sin configuración, toda
 la aplicación redirige a `/acceso` (falla cerrado). RUBIO ASSISTANT se activa al configurar `AI_API_KEY`.
 
+## Publicación
+
+https://oregon-intelligence.netlify.app (Netlify). Configuración inicial sin terminal en `/configurar`; ver `docs/CONFIGURACION.md`.
+
 ## Requisitos
 
 - Node.js ≥ 22.12

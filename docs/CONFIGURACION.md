@@ -1,5 +1,19 @@
 # Configuración que necesita el propietario
 
+> **Publicación actual: Netlify** — https://oregon-intelligence.netlify.app
+> Ya configurado por el asistente: `AUTH_SECRET`, `AUTH_URL`, `CRON_SECRET`,
+> `SETUP_TOKEN`, claves VAPID, `APP_TIMEZONE`, función de recordatorios cada hora.
+>
+> **Lo único que falta (sin terminal):**
+> 1. Crear el proyecto gratuito en https://supabase.com.
+> 2. Copiar la cadena de **Connect → Transaction pooler** (con tu contraseña) y
+>    agregarla en Netlify → *Project configuration → Environment variables* como
+>    `DATABASE_URL` (marcada como secreta).
+> 3. Publicar de nuevo y abrir https://oregon-intelligence.netlify.app/configurar
+>    con el código de configuración: prepara la base de datos, la verifica y crea tu cuenta.
+>
+> Las secciones siguientes describen la alternativa con terminal (scripts).
+
 Nunca pegues claves en chats, issues ni commits. Solo en `.env.local` (tu
 computadora) y en las variables de entorno del hosting.
 
