@@ -1,0 +1,218 @@
+# ORÉGON Intelligence — Arquitectura (Fase 1)
+
+> Estado: **propuesta pendiente de revisión del propietario.**
+> Las decisiones marcadas con 🔶 requieren aprobación antes de la Fase 2/3.
+
+## 1. Visión general
+
+Aplicación web progresiva (PWA) privada, de un solo usuario, construida como un
+monolito modular en Next.js. Todo el acceso a datos, archivos e IA ocurre en el
+servidor; el navegador solo recibe HTML/RSC y los datos ya autorizados.
+
+```
+ iPhone / iPad (Safari, PWA instalada)
+        │  HTTPS · cookie de sesión HttpOnly
+        ▼
+ ┌──────────────────────── Next.js (servidor) ────────────────────────┐
+ │ proxy.ts ─ verificación optimista de sesión (redirige a /acceso)    │
+ │ app/ (páginas RSC) ──► Server Actions / Route Handlers              │
+ │                          │  1. auth (sesión válida)                 │
+ │                          │  2. validación Zod                       │
+ │                          ▼  3. servicio de dominio                  │
+ │   services/  (assignments, grades, planning, risks, assistant…)     │
+ │        │                         │                                  │
+ │   data/ (repositorios)      ai/ (capa neutral al proveedor)         │
+ │        │                         │  herramientas tipadas → services │
+ └────────┼─────────────────────────┼──────────────────────────────────┘
+          ▼                         ▼
+   Supabase Postgres + RLS     Proveedor de IA (Anthropic / OpenAI)
+   Supabase Storage (privado)
+```
+
+Principio rector: **la IA propone, el backend ejecuta.** El modelo nunca ve
+SQL ni claves; solo puede invocar herramientas declaradas (p. ej.
+`create_assignment`, `list_pending`) cuyos argumentos se validan con Zod y que
+llaman a los mismos servicios que usa la interfaz.
+
+## 2. Estructura de carpetas
+
+Solo existen hoy las carpetas con contenido real; el resto se crea en su fase.
+
+```
+src/
+  app/                      Rutas (App Router)
+    (auth)/acceso/          Fase 2-3 · inicio de sesión
+    (app)/                  Fase 2+  · área protegida (layout verifica sesión)
+      page.tsx              Dashboard: saludo, resumen, 4 acciones
+      agregar/              Agregar trabajo
+      pendientes/           Mis pendientes
+      rendimiento/          Mi rendimiento
+      asistente/            RUBIO ASSISTANT
+      materias/[slug]/      Expediente por materia
+    api/                    Route Handlers (health, subida de archivos, chat stream)
+  components/
+    ui/                     Primitivas visuales (botón, campo, hoja, estados)
+    brand/                  Logotipo e identidad
+    features/               Componentes por módulo
+  config/                   ✅ env.ts, brand.ts, subjects.ts
+  lib/
+    auth/                   Auth.js, hash de contraseñas, rate limit de login
+    supabase/               Clientes de servidor (con JWT de RLS / service role)
+    dates/                  Zona horaria, cálculo de vencimientos
+  services/                 Lógica de dominio (sin dependencias de UI)
+  data/                     Repositorios: única capa que habla con Supabase
+  ai/
+    providers/              Adaptadores Anthropic / OpenAI
+    tools/                  Herramientas controladas (esquemas Zod + ejecutor)
+    prompts/                Personalidad y reglas de RUBIO ASSISTANT
+  validation/               Esquemas Zod compartidos (formularios, acciones)
+  types/                    Tipos de dominio y tipos generados de la BD
+supabase/
+  migrations/               SQL versionado (Fase 3)
+  seed.sql                  Materias iniciales (generado desde config/subjects.ts)
+scripts/
+  create-owner.ts           Inicialización segura del propietario (Fase 3)
+tests/
+  unit/  integration/  e2e/ Vitest · Vitest + Supabase local · Playwright
+docs/
+```
+
+## 3. Dependencias
+
+| Paquete | Estado | Uso |
+|---|---|---|
+| next 16.4, react 19.3, typescript 5 | ✅ instalado | Base |
+| tailwindcss 4.3 | ✅ instalado | Estilos y tokens de marca |
+| zod 4 | ✅ instalado | Validación de entorno, formularios, acciones, salidas de IA |
+| server-only | ✅ instalado | Impide importar módulos de servidor desde el cliente |
+| vitest 5 | ✅ instalado | Pruebas unitarias/integración |
+| next-auth `5.0.0-beta.x` | Fase 3 | Auth.js con Credentials Provider 🔶 |
+| @node-rs/argon2 | Fase 3 | Hash Argon2id |
+| @supabase/supabase-js | Fase 3 | Acceso a Postgres/Storage desde el servidor |
+| jose | Fase 3 | Firmar JWT de corta duración para RLS |
+| supabase (CLI, dev) | Fase 3 | Migraciones y BD local |
+| @anthropic-ai/sdk **o** openai | Fase 5 | Según proveedor elegido 🔶 |
+| @playwright/test (dev) | Fase 7 | Pruebas e2e en viewports iPhone/iPad |
+
+Sin librerías de componentes, gestores de estado ni ORM: RSC + Server Actions
+cubren el estado del servidor; se evita peso innecesario en móvil.
+
+## 4. Servicios externos
+
+| Servicio | Para qué | Quién lo crea |
+|---|---|---|
+| Supabase (proyecto nuevo) | Postgres, RLS, Storage privado | Propietario |
+| Proveedor de IA | RUBIO ASSISTANT, lectura de fotografías | Propietario (clave API) |
+| Hosting Node.js (recomendado: Vercel) 🔶 | Ejecutar Next.js con HTTPS | Propietario |
+| Programador de tareas (Vercel Cron o pg_cron) | Recordatorios y resúmenes (Fase 6) | Fase 6 |
+| Web Push (VAPID, sin proveedor externo) | Notificaciones en PWA iOS ≥16.4 | Fase 6 |
+
+Ninguna conexión está configurada todavía. No hay credenciales en el repositorio.
+
+## 5. Variables de entorno
+
+Definidas y validadas en `src/config/env.ts`; plantilla en `.env.example`.
+Ninguna usa `NEXT_PUBLIC_`, así que ninguna llega al navegador.
+
+| Variable | Fase | Descripción |
+|---|---|---|
+| `APP_TIMEZONE` | 1 | Zona para "hoy"/vencimientos (default `America/Mexico_City`) |
+| `AUTH_SECRET` | 3 | ≥32 caracteres, cifra la sesión |
+| `AUTH_URL` | 3 | URL pública (fuera de Vercel) |
+| `SUPABASE_URL` | 3 | URL del proyecto |
+| `SUPABASE_SERVICE_ROLE_KEY` | 3 | Solo servidor: login, bootstrap y tareas programadas |
+| `SUPABASE_JWT_SECRET` | 3 | Firma de tokens que activan RLS |
+| `SUPABASE_STORAGE_BUCKET` | 3 | Bucket privado (default `academic-files`) |
+| `AI_PROVIDER` / `AI_API_KEY` / `AI_MODEL` | 5 | Proveedor de IA |
+| `AI_DAILY_REQUEST_LIMIT` / `AI_MAX_OUTPUT_TOKENS` | 5 | Control de costos |
+
+La validación es **perezosa por integración**: la app arranca sin IA, pero la
+primera llamada al asistente falla con `MissingConfigurationError` y un mensaje
+explícito — nunca con datos simulados.
+
+## 6. Cómo se conectan los módulos
+
+- **Agregar trabajo** → formulario (Server Action `createAssignment`) o texto
+  libre → `ai.interpret()` devuelve un *borrador* estructurado (Zod) con campos
+  faltantes marcados → si está completo y el propietario activó el registro
+  directo, `assignments.create()`; si no, se muestra el borrador para confirmar.
+  Fotografías: se suben a Storage privado tal cual (original intacto) y el
+  modelo con visión extrae texto; el resultado se guarda aparte.
+- **Mis pendientes** → `assignments.listClassified(now, tz)`: función pura que
+  clasifica en urgente / próxima / en proceso / completada / vencida. "Vencida"
+  se calcula (fecha < ahora y no completada), nunca se confunde con completada.
+- **Mi rendimiento** → `grades` con `source` = `registered | estimated |
+  pending_confirmation`; promedios ponderados calculados en servicios puros. Sin
+  datos suficientes → estado explícito "aún no hay datos".
+- **RUBIO ASSISTANT** → bucle de herramientas: el modelo pide
+  `list_pending`, `get_subject_record`, `create_assignment`, `propose_plan`…;
+  el ejecutor valida, verifica sesión y llama a `services/`. Acciones
+  destructivas devuelven `requires_confirmation` y solo se ejecutan tras un
+  segundo paso explícito del propietario. Cada acción queda en `activity_logs`.
+- **Inteligencia** (riesgos, planificación, análisis) → servicios
+  deterministas sobre datos reales; la IA solo redacta y prioriza a partir de
+  sus resultados. Sin disponibilidad registrada, el plan es una lista ordenada,
+  no un horario inventado.
+
+## 7. Modelo de datos (borrador para Fase 3)
+
+`profiles`, `user_preferences`, `academic_periods`, `subjects` (slug único por
+propietario), `assignments` (estado, prioridad, fechas, puntos, `subject_id`),
+`assignment_attachments` (ruta en Storage, mime, tamaño, hash para evitar
+duplicados, texto OCR), `grades` (valor, máximo, ponderación, `source`),
+`study_plans` / `study_sessions` (estado `proposed | accepted | rejected`),
+`assistant_conversations` / `assistant_messages`, `notifications`,
+`activity_logs`. Todas con `id uuid`, `owner_id`, `created_at`, `updated_at`
+(trigger), FKs con `on delete` explícito, CHECKs de rango e índices por
+`(owner_id, due_at)`, `(owner_id, status)`.
+
+## 8. Seguridad
+
+- Sin registro público. El propietario se crea con `scripts/create-owner.ts`,
+  ejecutado manualmente con la clave de servicio; pide la contraseña por
+  terminal (no por argumentos ni variables) y la guarda con Argon2id.
+- Sesión: cookie HttpOnly, Secure, SameSite=Lax; expiración y rotación.
+- Autorización en cada Server Action / Route Handler (`requireOwner()` en la
+  capa de datos), además de `proxy.ts`. Ocultar botones no es seguridad.
+- RLS en todas las tablas: `owner_id = auth.uid()`. El servidor consulta con un
+  JWT de corta duración firmado con `SUPABASE_JWT_SECRET` (rol
+  `authenticated`, `sub` = id del propietario) 🔶.
+- Storage privado; descargas solo con URLs firmadas de pocos minutos
+  generadas tras verificar sesión. Validación de tipo real (magic bytes), límite
+  de tamaño y nombres generados por el servidor.
+- Rate limiting del login persistido en Postgres (por usuario e IP) con
+  bloqueo progresivo.
+- Service Worker: solo cachea recursos estáticos y una instantánea de lectura
+  marcada como privada; nunca respuestas de API ni archivos adjuntos. Al cerrar
+  sesión se borra la caché.
+
+## 9. Riesgos técnicos
+
+| Riesgo | Mitigación |
+|---|---|
+| **Auth.js v5 sigue en beta** (5.0.0-beta.32) | Fijar versión exacta, cubrir con pruebas, aislar en `lib/auth`. Alternativa 🔶 abajo. |
+| Auth.js no emite tokens de Supabase → RLS no se activa sola | JWT propio firmado para RLS. Verificar en Fase 3 que el proyecto acepte el secreto JWT (Supabase migra a llaves asimétricas; en ese caso se usa la llave de firma correspondiente). |
+| Clave de servicio omite RLS | Uso restringido a login/bootstrap/cron en un módulo aislado; nunca en servicios de dominio. |
+| Fechas y zonas horarias ("el viernes", "mañana") | Resolver fechas relativas en el servidor con `APP_TIMEZONE` y la fecha actual; el modelo devuelve expresiones, el servidor calcula; ambigüedad → confirmación. |
+| Alucinaciones de la IA (fechas, calificaciones) | Salidas validadas con Zod; campos no presentes quedan `null` + pregunta; respuestas sobre registros siempre tras consultar herramientas. |
+| Costos de IA | Límite diario, tope de tokens, registro de consumo por solicitud. |
+| iOS: PWA y Web Push | Push solo con la app instalada en pantalla de inicio (iOS ≥16.4); almacenamiento de Safari puede purgarse → la caché offline es solo apoyo. |
+| Fotografías grandes desde iPhone (HEIC) | Límite de tamaño, aceptar HEIC/JPEG/PNG/PDF; el original se guarda sin modificar. |
+
+## 10. Decisiones que requieren aprobación 🔶
+
+1. **Autenticación.** (A) Auth.js v5 beta como pide la especificación
+   — *recomendado*, con versión fijada; (B) Supabase Auth (estable, RLS nativa,
+   menos código propio) si se prefiere evitar una dependencia beta.
+2. **Activación de RLS** con JWT firmado por el servidor (recomendado) frente a
+   usar solo la clave de servicio con RLS como defensa pasiva (más simple, menos
+   seguro).
+3. **Proveedor de IA.** Recomendado: Anthropic Claude (herramientas y visión en
+   un solo modelo, útil para fotografías de tareas). La capa es intercambiable.
+4. **OCR** mediante la visión del modelo de IA (recomendado; mejor con fotos de
+   cuadernos) en lugar de un motor OCR separado.
+5. **Hosting.** Recomendado: Vercel (HTTPS, cron, despliegues por rama). Cualquier
+   host Node 22 funciona.
+6. **Contenido previo del README** (página de violinista): se conservó intacto
+   en `docs/legacy/pagina-oficial-violinista.md`. Indicar si debe vivir en otro
+   repositorio o eliminarse.

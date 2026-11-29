@@ -1,0 +1,112 @@
+import "server-only";
+import { z } from "zod";
+
+/**
+ * Variables de entorno del servidor, validadas con Zod.
+ *
+ * Cada integración se valida por separado y de forma perezosa: la aplicación
+ * puede arrancar aunque una integración aún no esté configurada, pero
+ * cualquier módulo que la necesite falla de forma explícita con un mensaje
+ * claro en lugar de operar con valores vacíos o inventados.
+ *
+ * Ninguna de estas variables lleva el prefijo NEXT_PUBLIC_, por lo que
+ * Next.js nunca las incluye en el bundle del navegador.
+ */
+
+const nonEmpty = z.string().trim().min(1);
+
+export const coreEnvSchema = z.object({
+  NODE_ENV: z
+    .enum(["development", "test", "production"])
+    .default("development"),
+  /** Zona horaria usada para calcular vencimientos y "hoy". */
+  APP_TIMEZONE: nonEmpty.default("America/Mexico_City"),
+});
+
+export const authEnvSchema = z.object({
+  /** Secreto de Auth.js para firmar/cifrar la sesión (≥ 32 caracteres). */
+  AUTH_SECRET: z.string().min(32, "AUTH_SECRET debe tener al menos 32 caracteres"),
+  /** URL pública de la aplicación (obligatoria fuera de Vercel). */
+  AUTH_URL: z.url().optional(),
+});
+
+export const supabaseEnvSchema = z.object({
+  SUPABASE_URL: z.url(),
+  /** Clave de servicio: SOLO servidor. Nunca exponer al cliente. */
+  SUPABASE_SERVICE_ROLE_KEY: nonEmpty,
+  /** Secreto JWT del proyecto, para firmar tokens que activan RLS. */
+  SUPABASE_JWT_SECRET: z.string().min(32),
+  SUPABASE_STORAGE_BUCKET: nonEmpty.default("academic-files"),
+});
+
+export const aiEnvSchema = z.object({
+  AI_PROVIDER: z.enum(["anthropic", "openai"]),
+  AI_API_KEY: nonEmpty,
+  AI_MODEL: nonEmpty,
+  /** Límite diario de solicitudes al proveedor (control de costos). */
+  AI_DAILY_REQUEST_LIMIT: z.coerce.number().int().positive().default(200),
+  /** Límite de tokens de salida por respuesta. */
+  AI_MAX_OUTPUT_TOKENS: z.coerce.number().int().positive().default(2048),
+});
+
+export type CoreEnv = z.infer<typeof coreEnvSchema>;
+export type AuthEnv = z.infer<typeof authEnvSchema>;
+export type SupabaseEnv = z.infer<typeof supabaseEnvSchema>;
+export type AiEnv = z.infer<typeof aiEnvSchema>;
+
+export class MissingConfigurationError extends Error {
+  constructor(
+    public readonly integration: string,
+    public readonly issues: string[],
+  ) {
+    super(
+      `Configuración incompleta para "${integration}": ${issues.join("; ")}. ` +
+        "Revisa .env.example y docs/CONFIGURACION.md.",
+    );
+    this.name = "MissingConfigurationError";
+  }
+}
+
+type Source = Record<string, string | undefined>;
+
+/** Convierte cadenas vacías en undefined para que se apliquen los defaults. */
+function normalize(source: Source): Source {
+  return Object.fromEntries(
+    Object.entries(source).map(([k, v]) => [k, v === "" ? undefined : v]),
+  );
+}
+
+function parse<T extends z.ZodType>(
+  integration: string,
+  schema: T,
+  source: Source,
+): z.infer<T> {
+  const result = schema.safeParse(normalize(source));
+  if (!result.success) {
+    // Solo se reportan nombres de variables y reglas; nunca valores.
+    const issues = result.error.issues.map(
+      (i) => `${i.path.join(".") || "(raíz)"}: ${i.message}`,
+    );
+    throw new MissingConfigurationError(integration, issues);
+  }
+  return result.data;
+}
+
+export const getCoreEnv = (source: Source = process.env): CoreEnv =>
+  parse("core", coreEnvSchema, source);
+export const getAuthEnv = (source: Source = process.env): AuthEnv =>
+  parse("auth", authEnvSchema, source);
+export const getSupabaseEnv = (source: Source = process.env): SupabaseEnv =>
+  parse("supabase", supabaseEnvSchema, source);
+export const getAiEnv = (source: Source = process.env): AiEnv =>
+  parse("ai", aiEnvSchema, source);
+
+/** Indica qué integraciones están configuradas, sin revelar valores. */
+export function getIntegrationStatus(source: Source = process.env) {
+  const ok = (schema: z.ZodType) => schema.safeParse(normalize(source)).success;
+  return {
+    auth: ok(authEnvSchema),
+    supabase: ok(supabaseEnvSchema),
+    ai: ok(aiEnvSchema),
+  } as const;
+}

@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+/* Tokens de identidad ORÉGON Intelligence (ver src/config/brand.ts). */
+@theme {
+  --color-ink: #101113;
+  --color-ink-soft: #191919;
+  --color-gold: #c5a46d;
+  --color-ivory: #e8e1d5;
+  --color-mist: #929292;
+
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  background-color: var(--color-ink);
+  color: var(--color-ivory);
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+}
