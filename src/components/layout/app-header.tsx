@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { Wordmark } from "@/components/brand/marks";
 import { ConnectionStatus } from "./connection-status";
-import { IconSettings, IconSignOut } from "@/components/ui/icons";
-import { signOutAction } from "@/lib/auth/actions";
+import { IconSettings } from "@/components/ui/icons";
+import { SignOutButton } from "./sign-out-button";
 
 export function AppHeader() {
   return (
@@ -21,16 +21,7 @@ export function AppHeader() {
           >
             <IconSettings className="size-5" />
           </Link>
-          <form action={signOutAction}>
-            <button
-              type="submit"
-              aria-label="Cerrar sesión"
-              title="Cerrar sesión"
-              className="flex size-11 items-center justify-center rounded-xl text-mist transition-colors hover:text-gold focus-visible:outline-2 focus-visible:outline-gold"
-            >
-              <IconSignOut className="size-5" />
-            </button>
-          </form>
+          <SignOutButton />
         </div>
       </div>
     </header>

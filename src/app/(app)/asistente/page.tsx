@@ -26,7 +26,7 @@ export default async function AssistantPage({ searchParams }: PageProps<"/asiste
           kind="empty"
           title="RUBIO aún no está conectado"
           description="Falta la clave del servicio de IA en el servidor (AI_API_KEY). Mientras tanto, todas las funciones manuales están disponibles."
-          action={<Link href="/agregar" className="text-sm text-gold underline-offset-4 hover:underline">Agregar trabajo manualmente</Link>}
+          action={<Link href="/agregar" className="inline-flex min-h-11 items-center text-sm text-gold underline-offset-4 hover:underline">Agregar trabajo manualmente</Link>}
         />
       ) : (
         <>
@@ -55,7 +55,7 @@ export default async function AssistantPage({ searchParams }: PageProps<"/asiste
             storageEnabled={getIntegrationStatus().storage}
             initialText={typeof texto === "string" ? texto.slice(0, 4000) : undefined}
           />
-          <p className="text-center text-[0.68rem] text-mist/80">
+          <p className="text-center text-[0.68rem] text-mist">
             RUBIO consulta tus datos reales. Eliminar y registrar calificaciones siempre requieren tu confirmación.
           </p>
         </>

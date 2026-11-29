@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
+import { clearPrivateCaches } from "@/components/layout/service-worker";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { IconAlert } from "@/components/ui/icons";
@@ -11,6 +12,10 @@ const initialState: SignInState = { status: "idle" };
 
 export function SignInForm() {
   const [state, formAction, pending] = useActionState(signInAction, initialState);
+  // Sin sesión no debe quedar ninguna copia privada en el dispositivo.
+  useEffect(() => {
+    clearPrivateCaches().catch(() => {});
+  }, []);
 
   return (
     <form action={formAction} className="flex flex-col gap-5" noValidate>

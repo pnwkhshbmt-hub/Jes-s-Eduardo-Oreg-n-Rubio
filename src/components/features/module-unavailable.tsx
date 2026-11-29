@@ -13,7 +13,7 @@ export function ModuleUnavailable({ reason }: { reason: string }) {
       title="Este módulo aún no está activo"
       description={reason}
       action={
-        <Link href="/" className="text-sm text-gold underline-offset-4 hover:underline">
+        <Link href="/" className="inline-flex min-h-11 items-center text-sm text-gold underline-offset-4 hover:underline">
           Volver al inicio
         </Link>
       }

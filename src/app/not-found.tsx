@@ -9,7 +9,7 @@ export default function NotFound() {
         className="w-full"
         title="Esta sección no existe"
         action={
-          <Link href="/" className="text-sm text-gold underline-offset-4 hover:underline">
+          <Link href="/" className="inline-flex min-h-11 items-center text-sm text-gold underline-offset-4 hover:underline">
             Volver al inicio
           </Link>
         }

@@ -388,3 +388,39 @@ avisos visibles y un solo plan vigente por alcance y día.
   (13:00 UTC = 7:00 en CDMX; el plan gratuito de Vercel solo permite cron diario).
 - **Push** al iPhone: requiere la PWA instalada (Fase 7); la columna `sent_at`
   ya está preparada.
+
+## 15. Fase 7 — PWA y optimización
+
+| Pieza | Archivo |
+|---|---|
+| Manifiesto (standalone, iconos normales y adaptables, accesos directos) | `src/app/manifest.ts` |
+| Iconos generados desde el logotipo vectorial | `scripts/generate-icons.mts` → `public/icons/`, `src/app/apple-icon.png` |
+| Metadatos de iPhone/iPad (pantalla completa, barra de estado) | `src/app/layout.tsx` |
+| Service worker | `public/sw.js` (registro: `src/components/layout/service-worker.tsx`) |
+| Página sin conexión (pública, sin datos) | `/sin-conexion` |
+| Push: suscripciones (RLS) | migración `0500`, `src/data/push.ts` |
+| Push: envío (web-push, VAPID, aes128gcm) | `src/lib/push/send.ts`, `src/services/push-core.ts` |
+| Push: interfaz por dispositivo | `/ajustes` → `src/components/features/push-settings.tsx` |
+| CSP y cabeceras | `next.config.ts` |
+
+### Sin conexión (decisión de seguridad)
+- Solo se guarda una copia de lectura de **inicio, pendientes y rendimiento**, en
+  la caché privada del dispositivo (Cache API), máx. 7 días. Nunca `/api/*`
+  (archivos, autenticación), POST, Server Actions ni datos RSC.
+- Al **cerrar sesión** o llegar a `/acceso` se borran las copias.
+- Sin conexión se indica "Sin conexión · vista guardada". Registrar o
+  modificar requiere conexión.
+
+### Push
+- iPhone/iPad: solo con la app instalada en la pantalla de inicio (iOS 16.4+);
+  Ajustes explica cómo instalarla.
+- Solo se aceptan suscripciones HTTPS de Apple, Google, Mozilla o Microsoft.
+- El proceso programado genera avisos y los envía (últimas 24 h, sin duplicar);
+  los dispositivos que responden 404/410 se eliminan.
+
+### Seguridad y calidad
+- CSP: solo recursos propios; conexiones al propio dominio y a Supabase;
+  `frame-ancestors 'none'`. `sw.js` sin caché y con CSP propia.
+- Prueba automática en 11 páginas: axe (WCAG 2.1 AA) sin violaciones graves,
+  controles ≥ 24×24 px (WCAG 2.2), sin desbordamiento en iPhone SE, iPhone 15
+  Pro e iPad vertical/horizontal, sin violaciones de CSP ni errores de JavaScript.

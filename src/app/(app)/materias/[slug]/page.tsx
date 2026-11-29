@@ -67,8 +67,8 @@ export default async function SubjectRecordPage({ params }: PageProps<"/materias
           <H2>Fechas importantes</H2>
           <ul className="flex flex-col gap-1 text-sm">
             {upcomingDates.map((a) => (
-              <li key={a.id} className="flex justify-between gap-3">
-                <Link href={`/pendientes/${a.id}`} className="truncate text-ivory hover:text-gold">{a.title}</Link>
+              <li key={a.id} className="flex items-center justify-between gap-3">
+                <Link href={`/pendientes/${a.id}`} className="flex min-h-11 min-w-0 items-center truncate text-ivory hover:text-gold">{a.title}</Link>
                 <span className="shrink-0 text-mist">{new Intl.DateTimeFormat("es-MX", { timeZone: tz, day: "numeric", month: "short" }).format(a.dueAt!)}</span>
               </li>
             ))}

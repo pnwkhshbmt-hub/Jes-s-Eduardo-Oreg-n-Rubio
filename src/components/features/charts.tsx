@@ -8,10 +8,10 @@
 /** Barras horizontales 0–10 por materia. */
 export function SubjectBars({ rows }: { rows: { name: string; value: number; href: string; note?: string }[] }) {
   return (
-    <ul className="flex flex-col gap-3" aria-label="Promedio registrado por materia, escala 0 a 10">
+    <ul className="flex flex-col gap-1" aria-label="Promedio registrado por materia, escala 0 a 10">
       {rows.map((r) => (
         <li key={r.name}>
-          <a href={r.href} className="group grid grid-cols-[minmax(0,9rem)_1fr_3rem] items-center gap-3 sm:grid-cols-[minmax(0,14rem)_1fr_3rem]">
+          <a href={r.href} className="group grid min-h-11 grid-cols-[minmax(0,9rem)_1fr_3rem] items-center gap-3 sm:grid-cols-[minmax(0,14rem)_1fr_3rem]">
             <span className="truncate text-sm text-ivory group-hover:text-gold">{r.name}</span>
             <span className="relative h-2 rounded-full bg-ivory/6" title={`${r.name}: ${r.value.toFixed(1)} de 10${r.note ? ` (${r.note})` : ""}`}>
               <span className="absolute inset-y-0 left-0 rounded-r-[4px] bg-gold" style={{ width: `${Math.max(1, r.value * 10)}%` }} />

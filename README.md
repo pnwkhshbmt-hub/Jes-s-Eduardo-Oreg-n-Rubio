@@ -15,7 +15,7 @@ asistente **RUBIO ASSISTANT**. PWA para iPhone y iPad.
 | 4. Funciones académicas | ✅ Materias, actividades, pendientes, archivos, calificaciones y rendimiento |
 | 5. RUBIO ASSISTANT | ✅ Conversación, herramientas controladas, confirmaciones y fotografías — falta probar con la API real |
 | 6. Inteligencia y automatización | ✅ Riesgos, planes (aceptar/ajustar/rechazar), avisos, reporte semanal |
-| 7. PWA y optimización | Pendiente |
+| 7. PWA y optimización | ✅ Instalable, sin conexión (lectura), push, CSP, accesibilidad WCAG 2.1 AA |
 
 Acceso, base de datos con RLS y funciones académicas están implementados y
 probados contra PostgreSQL local (mismas migraciones, roles de Supabase
@@ -35,7 +35,7 @@ cp .env.example .env.local   # completar cuando cada fase lo requiera
 npm run dev                  # http://localhost:3000
 npm run check                # lint + typecheck + pruebas unitarias
 npm run test:db              # migraciones y RLS (requiere PostgreSQL local)
-npm run test:e2e             # acceso, académico, RUBIO e inteligencia en navegador (requiere build + PostgreSQL)
+npm run test:e2e             # 5 flujos en navegador: acceso, académico, RUBIO, inteligencia y PWA (requiere build + PostgreSQL)
 npm run owner:create         # crear la cuenta del propietario (ver docs/CONFIGURACION.md)
 npm run db:verify            # verificar RLS y contexto de seguridad contra tu BD real
 npm run build

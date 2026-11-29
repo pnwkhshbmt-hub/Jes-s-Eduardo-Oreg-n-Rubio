@@ -74,6 +74,17 @@ export const cronEnvSchema = z.object({
 export const getCronEnv = (source: Record<string, string | undefined> = process.env) =>
   parse("cron", cronEnvSchema, source);
 
+/** Notificaciones push (Web Push / VAPID). Generar con: npx web-push generate-vapid-keys */
+export const pushEnvSchema = z.object({
+  VAPID_PUBLIC_KEY: z.string().regex(/^[A-Za-z0-9_-]{80,100}$/, "Clave pública VAPID inválida"),
+  VAPID_PRIVATE_KEY: z.string().regex(/^[A-Za-z0-9_-]{40,50}$/, "Clave privada VAPID inválida"),
+  /** Contacto del remitente: mailto:… o https://… (no localhost: Safari lo rechaza). */
+  VAPID_SUBJECT: z.string().regex(/^(mailto:.+@.+|https:\/\/(?!localhost).+)$/, "Usa mailto:correo o una URL https pública"),
+});
+
+export const getPushEnv = (source: Record<string, string | undefined> = process.env) =>
+  parse("push", pushEnvSchema, source);
+
 export type CoreEnv = z.infer<typeof coreEnvSchema>;
 export type AuthEnv = z.infer<typeof authEnvSchema>;
 export type DatabaseEnv = z.infer<typeof databaseEnvSchema>;
@@ -136,6 +147,7 @@ export function getIntegrationStatus(source: Source = process.env) {
     auth: ok(authEnvSchema),
     database: ok(databaseEnvSchema),
     storage: ok(supabaseEnvSchema),
+    push: ok(pushEnvSchema),
     ai: ok(aiEnvSchema),
   } as const;
 }

@@ -31,7 +31,7 @@ export function ConnectionStatus() {
       className="flex items-center gap-2 rounded-full border border-ivory/10 bg-ink-soft px-3 py-1.5 text-[0.7rem] text-mist"
     >
       <IconOffline className="size-4" />
-      Sin conexión
+      Sin conexión · vista guardada
     </div>
   );
 }

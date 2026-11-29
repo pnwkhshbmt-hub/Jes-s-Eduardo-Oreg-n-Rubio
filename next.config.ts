@@ -19,6 +19,36 @@ const securityHeaders = [
   },
 ];
 
+/**
+ * Content-Security-Policy (sin nonces: guía de Next.js). Bloquea scripts,
+ * estilos, imágenes y conexiones de otros orígenes. La única excepción es el
+ * dominio de Supabase, al que el teléfono sube los archivos originales.
+ * HTTPS ya se fuerza con HSTS.
+ */
+function contentSecurityPolicy(): string {
+  const isDev = process.env.NODE_ENV === "development";
+  let supabase = "";
+  try {
+    supabase = process.env.SUPABASE_URL ? new URL(process.env.SUPABASE_URL).origin : "";
+  } catch {
+    supabase = "";
+  }
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' blob: data:",
+    "font-src 'self'",
+    `connect-src 'self'${supabase ? ` ${supabase}` : ""}`,
+    "worker-src 'self'",
+    "manifest-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join("; ");
+}
+
 const nextConfig: NextConfig = {
   // Aplicación 100 % privada: todas las páginas dependen de la sesión y se
   // renderizan por petición. Cache Components queda desactivado para no
@@ -39,7 +69,18 @@ const nextConfig: NextConfig = {
     },
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: [...securityHeaders, { key: "Content-Security-Policy", value: contentSecurityPolicy() }] },
+      {
+        // El service worker nunca se cachea: las actualizaciones llegan al instante.
+        source: "/sw.js",
+        headers: [
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Content-Security-Policy", value: "default-src 'self'; script-src 'self'" },
+        ],
+      },
+    ];
   },
 };
 

@@ -57,7 +57,7 @@ export default async function PendingPage({ searchParams }: PageProps<"/pendient
           title="Aún no hay actividades registradas"
           description="Registra tu primer trabajo y aparecerá aquí, ordenado por fecha de entrega."
           action={
-            <Link href="/agregar" className="text-sm text-gold underline-offset-4 hover:underline">
+            <Link href="/agregar" className="inline-flex min-h-11 items-center text-sm text-gold underline-offset-4 hover:underline">
               Agregar trabajo
             </Link>
           }

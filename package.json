@@ -13,8 +13,9 @@
     "check": "npm run lint && npm run typecheck && npm run test",
     "test:db": "TEST_DATABASE_URL=${TEST_DATABASE_URL:-postgres://postgres@localhost:54329/postgres} vitest run tests/db",
     "owner:create": "tsx --env-file=.env.local scripts/create-owner.ts",
-    "test:e2e": "export TEST_DATABASE_URL=${TEST_DATABASE_URL:-postgres://postgres@localhost:54329/postgres}; tsx tests/e2e/auth-flow.e2e.ts && tsx tests/e2e/academic-flow.e2e.ts && tsx tests/e2e/assistant-flow.e2e.ts && tsx tests/e2e/insights-flow.e2e.ts",
-    "db:verify": "tsx --env-file=.env.local scripts/db-verify.ts"
+    "test:e2e": "export TEST_DATABASE_URL=${TEST_DATABASE_URL:-postgres://postgres@localhost:54329/postgres}; tsx tests/e2e/auth-flow.e2e.ts && tsx tests/e2e/academic-flow.e2e.ts && tsx tests/e2e/assistant-flow.e2e.ts && tsx tests/e2e/insights-flow.e2e.ts && tsx tests/e2e/pwa.e2e.ts",
+    "db:verify": "tsx --env-file=.env.local scripts/db-verify.ts",
+    "icons": "tsx scripts/generate-icons.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
@@ -27,6 +28,7 @@
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "server-only": "^0.0.1",
+    "web-push": "^4.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -35,6 +37,8 @@
     "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/web-push": "^3.6.4",
+    "axe-core": "^4.14.1",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "playwright": "1.63.0",

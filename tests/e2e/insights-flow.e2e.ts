@@ -115,7 +115,7 @@ async function main() {
     assert.equal(bad.status(), 401);
     const ok = await page.request.get(`${stack.app}/api/cron/recordatorios`, { headers: { authorization: `Bearer ${CRON}` } });
     assert.equal(ok.status(), 200);
-    assert.deepEqual(await ok.json(), { owners: 1, created: 0 });
+    assert.deepEqual(await ok.json(), { owners: 1, created: 0, pushed: 0 });
     step("proceso programado: 401 sin el secreto; con él recorre propietarios sin duplicar avisos");
 
     assert.deepEqual(errors, []);

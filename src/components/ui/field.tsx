@@ -21,7 +21,7 @@ function Wrapper({ label, name, error, hint, children }: { label: string; name: 
     <label className="flex flex-col gap-2">
       <span className="text-xs tracking-[0.18em] text-mist uppercase">{label}</span>
       {children}
-      {hint && !error && <span className="text-xs text-mist/80">{hint}</span>}
+      {hint && !error && <span className="text-xs text-mist">{hint}</span>}
       {error && (
         <span id={`${name}-error`} className="text-xs text-red-300">
           {error}
@@ -95,7 +95,7 @@ export function Field({ label, name, error, hint, className, ...props }: FieldPr
         )}
         {...props}
       />
-      {hint && !error && <span className="text-xs text-mist/80">{hint}</span>}
+      {hint && !error && <span className="text-xs text-mist">{hint}</span>}
       {error && (
         <span id={errorId} className="text-xs text-red-300">
           {error}

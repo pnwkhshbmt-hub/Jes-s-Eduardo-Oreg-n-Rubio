@@ -133,7 +133,7 @@ export function AssignmentForm({
               accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf,.heic,.heif"
               className="rounded-xl border border-dashed border-ivory/15 bg-ink p-4 text-sm text-mist file:mr-3 file:rounded-lg file:border-0 file:bg-ink-soft file:px-3 file:py-2 file:text-ivory"
             />
-            <span className="text-xs text-mist/80">Se guarda el original, sin modificarlo. Máximo 15 MB por archivo.</span>
+            <span className="text-xs text-mist">Se guarda el original, sin modificarlo. Máximo 15 MB por archivo.</span>
           </label>
         )
       ) : (

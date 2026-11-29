@@ -82,5 +82,29 @@ cachea y cuesta mucho menos.
 4. En **Ajustes** elige cuándo avisarte, los resúmenes y (opcional) tu tiempo
    disponible para estudiar.
 
-## Fase 7 — Instalación en iPhone/iPad
-Abrir la URL en Safari → Compartir → *Agregar a pantalla de inicio*.
+## Fase 7 — Instalación y notificaciones
+1. Claves de notificaciones (una sola vez):
+   ```bash
+   npx web-push generate-vapid-keys
+   ```
+   En Vercel: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` y
+   `VAPID_SUBJECT=mailto:tu-correo` (no uses localhost: Safari lo rechaza).
+2. En el iPhone/iPad: abre la URL en **Safari** → Compartir → **Agregar a
+   pantalla de inicio**. Abre ORÉGON desde el icono.
+3. Dentro de la app: **Ajustes → Activar notificaciones** → Permitir →
+   **Enviar prueba**.
+
+## Lista final de variables (Vercel)
+
+| Variable | Obligatoria | Para qué |
+|---|---|---|
+| `AUTH_SECRET` | Sí | Sesiones |
+| `DATABASE_URL`, `DATABASE_SSL_CA` | Sí | Base de datos (conexión directa) |
+| `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_JWT_SECRET` | Para archivos | Fotografías y documentos |
+| `AI_PROVIDER=anthropic`, `AI_API_KEY` | Para RUBIO | Asistente |
+| `CRON_SECRET` | Recomendada | Recordatorios programados |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Para push | Notificaciones al iPhone |
+| `APP_TIMEZONE` | No (CDMX) | Zona horaria |
+
+Después de desplegar: `npm run db:verify` (con tu `.env.local`) debe terminar
+en "✓ Verificación completa".

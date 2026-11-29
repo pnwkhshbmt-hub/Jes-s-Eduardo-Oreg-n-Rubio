@@ -102,7 +102,7 @@ export default async function PlanPage() {
       {!prefs.studyMinutes && (
         <p className="rounded-xl border border-ivory/8 p-4 text-sm text-mist">
           Sin tu disponibilidad el plan no asigna horarios ni duraciones. Puedes registrarla en{" "}
-          <Link href="/ajustes" className="text-gold underline-offset-4 hover:underline">Ajustes</Link>.
+          <Link href="/ajustes" className="text-gold underline underline-offset-4">Ajustes</Link>.
         </p>
       )}
       <section className="flex flex-col gap-4">

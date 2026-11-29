@@ -71,7 +71,7 @@ describe("configuración de entorno", () => {
   });
 
   it("reporta el estado de integraciones sin valores", () => {
-    expect(getIntegrationStatus({})).toEqual({ auth: false, database: false, storage: false, ai: false });
+    expect(getIntegrationStatus({})).toEqual({ auth: false, database: false, storage: false, push: false, ai: false });
     expect(getIntegrationStatus({ AUTH_SECRET: secret32 }).auth).toBe(true);
   });
 });

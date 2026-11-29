@@ -26,6 +26,10 @@ export default async function proxy(req: NextRequest) {
 
 export const config = {
   // Todo excepto: acceso, endpoints de Auth.js, health, procesos programados
-  // (protegidos por su propio secreto) y recursos estáticos.
-  matcher: ["/((?!acceso|api/auth|api/health|api/cron|_next/static|_next/image|icon.svg|robots.txt|favicon.ico).*)"],
+  // (protegidos por su propio secreto), recursos estáticos y lo que el sistema
+  // operativo pide antes de iniciar sesión (manifiesto, iconos, service worker,
+  // página sin conexión). Nada de eso contiene datos académicos.
+  matcher: [
+    "/((?!acceso|sin-conexion|api/auth|api/health|api/cron|_next/static|_next/image|icons/|icon.svg|apple-icon|manifest.webmanifest|sw.js|robots.txt|favicon.ico).*)",
+  ],
 };
