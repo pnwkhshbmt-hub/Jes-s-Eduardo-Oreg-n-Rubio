@@ -9,6 +9,7 @@ import { listSubjects } from "@/data/academic/subjects";
 import { listAttachments } from "@/data/academic/attachments";
 import { logActivity } from "@/data/academic/activity";
 import type { ToolSpec } from "../types";
+import { buildWeeklyReport, computeRisks, generatePlan } from "@/services/insights-core";
 import type { ToolContext, ToolOutcome } from "./context";
 import { matchSubject } from "./subject-match";
 
@@ -341,6 +342,62 @@ const consultarMaterias = define({
   },
 });
 
+const detectarRiesgos = define({
+  name: "detectar_riesgos",
+  description:
+    "Detecta riesgos académicos reales: actividades vencidas, entregas cercanas sin empezar, días con exceso de entregas, acumulación por materia y bajo rendimiento. Úsala cuando pregunten qué requiere atención o cómo van.",
+  schema: z.object({}).strict(),
+  async run(_input, ctx) {
+    const risks = await ctx.runTx((tx) => computeRisks(tx, ctx.now, ctx.timeZone));
+    return { result: { total: risks.length, riesgos: risks.map((r) => ({ severidad: r.severity, titulo: r.title, detalle: r.detail, fecha: r.date })) } };
+  },
+});
+
+const proponerPlan = define({
+  name: "proponer_plan",
+  description:
+    "Genera una PROPUESTA de plan (diario o semanal) con las entregas reales y la guarda para que el propietario la acepte, ajuste o rechace en /pendientes/plan. Sin disponibilidad registrada no asigna horarios.",
+  schema: z.object({ alcance: z.enum(["diario", "semanal"]) }).strict(),
+  async run({ alcance }, ctx) {
+    const scope = alcance === "diario" ? "daily" : "weekly";
+    const r = await ctx.runTx((tx) => generatePlan(tx, ctx.ownerId, scope, ctx.now, ctx.timeZone));
+    if (!r.ok) return { isError: true, result: { error: r.error, enlace: "/pendientes/plan" } };
+    return {
+      result: {
+        estado: "propuesta_guardada",
+        resumen: r.summary,
+        con_disponibilidad: r.proposal.usesAvailability,
+        dias: r.proposal.days.filter((d) => d.items.length).map((d) => ({ fecha: d.date, actividades: d.items.map((i) => `${i.title} (${i.subjectName}) — ${i.reason}${i.estimatedMinutes ? `, ~${i.estimatedMinutes} min estimados` : ""}`) })),
+        no_caben: r.proposal.conflicts.map((c) => `${c.title}: ${c.detail}`),
+        enlace: "/pendientes/plan",
+        nota: "Es una propuesta: indica al propietario que la revise y la acepte en Mi plan.",
+      },
+    };
+  },
+});
+
+const reporteSemanal = define({
+  name: "reporte_semanal",
+  description: "Resumen real de los últimos 7 días y de lo que viene en los próximos 7: completadas, próximas, vencidas, calificaciones del periodo, promedio y riesgos.",
+  schema: z.object({}).strict(),
+  async run(_input, ctx) {
+    const r = await ctx.runTx((tx) => buildWeeklyReport(tx, ctx.now, ctx.timeZone));
+    return {
+      result: {
+        periodo: `${r.from} a ${r.to}`,
+        completadas: r.completed.map((a) => `${a.title} (${a.subjectName})`),
+        proximas: r.upcoming.map((a) => `${a.title} (${a.subjectName}) — ${formatDue(a.dueAt, a.dueHasTime, ctx.timeZone)}`),
+        vencidas: r.overdue.map((a) => `${a.title} (${a.subjectName})`),
+        calificaciones: r.gradesInPeriod.map((g) => `${g.title} (${g.subjectName}): ${g.score}/${g.maxScore}${g.source !== "registered" ? ` [${g.source}]` : ""}`),
+        promedio_general: r.overall?.value ?? null,
+        cumplimiento_porcentaje: r.completion,
+        riesgos: r.risks.map((x) => x.title),
+        enlace: "/rendimiento/reporte",
+      },
+    };
+  },
+});
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const TOOLS: ToolDef<any>[] = [
   consultarActividades,
@@ -351,6 +408,9 @@ export const TOOLS: ToolDef<any>[] = [
   registrarCalificacion,
   consultarRendimiento,
   consultarMaterias,
+  detectarRiesgos,
+  proponerPlan,
+  reporteSemanal,
 ];
 
 export const TOOL_SPECS: ToolSpec[] = TOOLS.map((t) => {

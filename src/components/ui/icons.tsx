@@ -82,3 +82,17 @@ export const IconSignOut = (p: IconProps) => (
     <path d="M10 8 6 12l4 4M6 12h9.5" />
   </svg>
 );
+
+export const IconSettings = (p: IconProps) => (
+  <svg {...base} {...p}>
+    <circle cx="12" cy="12" r="2.75" />
+    <path d="M12 3.5v2.25M12 18.25v2.25M3.5 12h2.25M18.25 12h2.25M6 6l1.6 1.6M16.4 16.4 18 18M6 18l1.6-1.6M16.4 7.6 18 6" />
+  </svg>
+);
+
+export const IconBell = (p: IconProps) => (
+  <svg {...base} {...p}>
+    <path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 1.5H5z" />
+    <path d="M10 20.5a2.2 2.2 0 0 0 4 0" />
+  </svg>
+);

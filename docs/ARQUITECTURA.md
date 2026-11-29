@@ -353,3 +353,38 @@ PDF ≤ 2.5 MB se envían como documento.
   **simulador** local de la API (formato de solicitud, herramientas,
   confirmación, fotografía). No evalúa la calidad del modelo.
 - **Pendiente:** prueba con la API real de Anthropic (requiere la clave).
+
+## 14. Fase 6 — Inteligencia y automatización
+
+| Pieza | Lógica pura (probada) | Servicio | Interfaz |
+|---|---|---|---|
+| Riesgos | `domain/risks.ts` | `services/insights-core.ts` | Inicio (críticos/importantes), Mis pendientes, RUBIO `detectar_riesgos` |
+| Planificación | `domain/planning.ts` | `generatePlan` + `data/plans.ts` | `/pendientes/plan`, RUBIO `proponer_plan` |
+| Recordatorios | `domain/reminders.ts` | `syncReminders` + `data/notifications.ts` | Inicio (avisos), `/api/cron/recordatorios` |
+| Reporte | — | `buildWeeklyReport` | `/rendimiento/reporte` (imprimible), RUBIO `reporte_semanal` |
+| Preferencias | — | `data/preferences.ts` | `/ajustes` |
+
+Migración `0400`: disponibilidad de estudio por día (opcional), índice de
+avisos visibles y un solo plan vigente por alcance y día.
+
+### Reglas
+- **Riesgos**: vencida (crítico), entrega en < 48 h sin empezar (importante),
+  3+ entregas el mismo día en los próximos 14 días, 4+ actividades abiertas en
+  una materia, promedio registrado < 7 (< 6 crítico). Sin calificaciones no hay
+  riesgo de rendimiento. Siempre con icono y etiqueta, no solo color.
+- **Planes**: diario (vencidas, urgentes, en proceso) o semanal (lo que vence
+  en 7 días). **Sin disponibilidad no hay horarios ni duraciones**: solo orden,
+  máximo 3 por día, trabajando un día antes de la entrega. Con disponibilidad,
+  duraciones *estimadas* por tipo y capacidad por día; lo que no cabe se reporta
+  como conflicto. Estados: propuesta → aceptado → aceptado con cambios; o
+  rechazado. Ajustar una propuesta no la acepta.
+- **Avisos**: N horas antes de la entrega (configurable, máx. 5), vencidas,
+  resumen diario (7:00, solo si hay algo) y semanal (lunes). Clave de
+  deduplicación: nunca se repiten. Se ocultan si la actividad se completó.
+  Se generan al abrir el inicio y con el proceso programado.
+- **Proceso programado**: `GET /api/cron/recordatorios` con
+  `Authorization: Bearer CRON_SECRET` (comparación en tiempo constante; sin
+  secreto configurado responde 503). `vercel.json` lo ejecuta a diario
+  (13:00 UTC = 7:00 en CDMX; el plan gratuito de Vercel solo permite cron diario).
+- **Push** al iPhone: requiere la PWA instalada (Fase 7); la columna `sent_at`
+  ya está preparada.

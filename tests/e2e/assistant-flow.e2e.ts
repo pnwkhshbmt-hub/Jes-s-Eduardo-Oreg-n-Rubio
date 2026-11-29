@@ -51,11 +51,11 @@ async function main() {
     assert.equal(r1!.body.fallbacks, "default");
     assert.deepEqual(r1!.body.cache_control, { type: "ephemeral" });
     assert.equal(r1!.body.output_config?.effort, "medium");
-    assert.equal(r1!.body.tools.length, 8);
+    assert.equal(r1!.body.tools.length, 11);
     assert.ok(!JSON.stringify(r1!.body.system).match(/\d{4}-\d{2}-\d{2}/), "instrucciones estables sin fecha");
     assert.deepEqual(r2!.body.messages.slice(0, r1!.body.messages.length), r1!.body.messages);
     assert.equal((r2!.body.messages[1]!.content[0] as { signature?: string }).signature, "firma-1");
-    step("solicitud correcta: clave, modelo, respaldo, caché, esfuerzo, 8 herramientas; historial solo crece al final");
+    step("solicitud correcta: clave, modelo, respaldo, caché, esfuerzo, 11 herramientas; historial solo crece al final");
 
     await page.fill("#rubio-input", "Mañana tengo que entregar un trabajo de matemáticas sobre ecuaciones, vale 20 puntos");
     await page.keyboard.press("Enter");

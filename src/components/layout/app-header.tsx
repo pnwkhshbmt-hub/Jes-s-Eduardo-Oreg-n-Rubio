@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Wordmark } from "@/components/brand/marks";
 import { ConnectionStatus } from "./connection-status";
-import { IconSignOut } from "@/components/ui/icons";
+import { IconSettings, IconSignOut } from "@/components/ui/icons";
 import { signOutAction } from "@/lib/auth/actions";
 
 export function AppHeader() {
@@ -13,6 +13,14 @@ export function AppHeader() {
         </Link>
         <div className="flex items-center gap-3">
           <ConnectionStatus />
+          <Link
+            href="/ajustes"
+            aria-label="Ajustes"
+            title="Ajustes"
+            className="flex size-11 items-center justify-center rounded-xl text-mist transition-colors hover:text-gold focus-visible:outline-2 focus-visible:outline-gold"
+          >
+            <IconSettings className="size-5" />
+          </Link>
           <form action={signOutAction}>
             <button
               type="submit"

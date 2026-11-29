@@ -51,6 +51,9 @@ export default async function PerformancePage({ searchParams }: PageProps<"/rend
         <Link href="/materias" className="inline-flex h-12 items-center rounded-xl border border-ivory/15 px-6 text-sm text-ivory hover:border-gold/60 hover:text-gold">
           Materias y expedientes
         </Link>
+        <Link href="/rendimiento/reporte" className="inline-flex h-12 items-center rounded-xl border border-ivory/15 px-6 text-sm text-ivory hover:border-gold/60 hover:text-gold">
+          Reporte semanal
+        </Link>
       </div>
 
       <section aria-label="Resumen" className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-ivory/8 bg-ivory/8 md:grid-cols-4">

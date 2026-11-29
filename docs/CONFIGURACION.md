@@ -74,5 +74,13 @@ Referencia de precio (Claude Opus 5.5): $4 por millón de tokens de entrada y
 $20 por millón de salida; el prefijo repetido (instrucciones y herramientas) se
 cachea y cuesta mucho menos.
 
+## Fase 6 — Recordatorios programados
+1. Genera un secreto: `openssl rand -base64 48` → `CRON_SECRET` en Vercel.
+2. `vercel.json` ya programa el proceso a diario (7:00 en CDMX). Vercel envía el
+   secreto automáticamente.
+3. Sin esto, los avisos igual aparecen cada vez que abres el inicio.
+4. En **Ajustes** elige cuándo avisarte, los resúmenes y (opcional) tu tiempo
+   disponible para estudiar.
+
 ## Fase 7 — Instalación en iPhone/iPad
 Abrir la URL en Safari → Compartir → *Agregar a pantalla de inicio*.

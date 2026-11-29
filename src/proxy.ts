@@ -25,6 +25,7 @@ export default async function proxy(req: NextRequest) {
 }
 
 export const config = {
-  // Todo excepto: acceso, endpoints de Auth.js, health, recursos estáticos.
-  matcher: ["/((?!acceso|api/auth|api/health|_next/static|_next/image|icon.svg|robots.txt|favicon.ico).*)"],
+  // Todo excepto: acceso, endpoints de Auth.js, health, procesos programados
+  // (protegidos por su propio secreto) y recursos estáticos.
+  matcher: ["/((?!acceso|api/auth|api/health|api/cron|_next/static|_next/image|icon.svg|robots.txt|favicon.ico).*)"],
 };

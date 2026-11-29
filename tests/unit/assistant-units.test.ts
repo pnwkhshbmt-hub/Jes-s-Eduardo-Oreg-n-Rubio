@@ -60,6 +60,9 @@ describe("herramientas expuestas al modelo", () => {
       "registrar_calificacion",
       "consultar_rendimiento",
       "consultar_materias",
+      "detectar_riesgos",
+      "proponer_plan",
+      "reporte_semanal",
     ]);
   });
 

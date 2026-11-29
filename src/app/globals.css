@@ -67,3 +67,18 @@ body {
     transition-duration: 1ms !important;
   }
 }
+
+@media print {
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+  header.sticky,
+  nav[aria-label="Acciones principales"] {
+    display: none !important;
+  }
+  main {
+    padding: 0 !important;
+  }
+}

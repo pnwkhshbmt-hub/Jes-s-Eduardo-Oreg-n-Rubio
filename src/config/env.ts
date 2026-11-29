@@ -66,6 +66,14 @@ export const aiEnvSchema = z.object({
   AI_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(1024).max(64000).default(16000),
 });
 
+/** Procesos programados (Vercel Cron envía Authorization: Bearer CRON_SECRET). */
+export const cronEnvSchema = z.object({
+  CRON_SECRET: z.string().min(32, "CRON_SECRET debe tener al menos 32 caracteres"),
+});
+
+export const getCronEnv = (source: Record<string, string | undefined> = process.env) =>
+  parse("cron", cronEnvSchema, source);
+
 export type CoreEnv = z.infer<typeof coreEnvSchema>;
 export type AuthEnv = z.infer<typeof authEnvSchema>;
 export type DatabaseEnv = z.infer<typeof databaseEnvSchema>;

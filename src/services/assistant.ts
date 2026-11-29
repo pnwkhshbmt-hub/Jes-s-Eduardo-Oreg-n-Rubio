@@ -41,6 +41,9 @@ const TOOL_LABEL: Record<string, string> = {
   registrar_calificacion: "Preparó una calificación",
   consultar_rendimiento: "Consultó tu rendimiento",
   consultar_materias: "Consultó tus materias",
+  detectar_riesgos: "Revisó riesgos",
+  proponer_plan: "Preparó un plan",
+  reporte_semanal: "Preparó el reporte semanal",
 };
 
 export type ChatItem =
