@@ -6,3 +6,8 @@
 [build.environment]
   NODE_VERSION = "22"
   # Las variables secretas NO van aquí: se configuran en Netlify (UI/API).
+
+# Adaptador oficial de Next.js. Netlify lo instala solo cuando el sitio se
+# conecta desde su panel; con despliegues por API hay que declararlo.
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
