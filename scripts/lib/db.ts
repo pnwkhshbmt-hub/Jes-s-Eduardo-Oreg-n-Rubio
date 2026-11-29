@@ -3,6 +3,7 @@
  * la aplicación: DATABASE_SSL=verify (defecto) | disable (solo BD local).
  */
 import { Client } from "pg";
+import { sslOptions, stripSslParams } from "../../src/lib/db/ssl";
 
 export function requireEnv(name: string): string {
   const value = process.env[name];
@@ -14,12 +15,9 @@ export function requireEnv(name: string): string {
 }
 
 export async function connect(): Promise<Client> {
-  const url = new URL(requireEnv("DATABASE_URL"));
-  for (const k of ["sslmode", "sslcert", "sslkey", "sslrootcert", "ssl"]) url.searchParams.delete(k);
-  const ca = process.env.DATABASE_SSL_CA?.replace(/\\n/g, "\n");
   const client = new Client({
-    connectionString: url.toString(),
-    ssl: process.env.DATABASE_SSL === "disable" ? false : { rejectUnauthorized: true, ...(ca ? { ca } : {}) },
+    connectionString: stripSslParams(requireEnv("DATABASE_URL")),
+    ssl: sslOptions(process.env.DATABASE_SSL, process.env.DATABASE_SSL_CA),
     application_name: "oregon-intelligence-script",
   });
   await client.connect();

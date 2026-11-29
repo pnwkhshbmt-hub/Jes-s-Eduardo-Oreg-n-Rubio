@@ -30,6 +30,6 @@ export const config = {
   // operativo pide antes de iniciar sesión (manifiesto, iconos, service worker,
   // página sin conexión). Nada de eso contiene datos académicos.
   matcher: [
-    "/((?!acceso|sin-conexion|api/auth|api/health|api/cron|_next/static|_next/image|icons/|icon.svg|apple-icon|manifest.webmanifest|sw.js|robots.txt|favicon.ico).*)",
+    "/((?!acceso|configurar|sin-conexion|api/auth|api/health|api/cron|_next/static|_next/image|icons/|icon.svg|apple-icon|manifest.webmanifest|sw.js|robots.txt|favicon.ico).*)",
   ],
 };

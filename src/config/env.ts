@@ -85,6 +85,14 @@ export const pushEnvSchema = z.object({
 export const getPushEnv = (source: Record<string, string | undefined> = process.env) =>
   parse("push", pushEnvSchema, source);
 
+/** Código de un solo uso para la configuración inicial en /configurar. */
+export const setupEnvSchema = z.object({
+  SETUP_TOKEN: z.string().min(24, "SETUP_TOKEN debe tener al menos 24 caracteres"),
+});
+
+export const getSetupEnv = (source: Record<string, string | undefined> = process.env) =>
+  parse("setup", setupEnvSchema, source);
+
 export type CoreEnv = z.infer<typeof coreEnvSchema>;
 export type AuthEnv = z.infer<typeof authEnvSchema>;
 export type DatabaseEnv = z.infer<typeof databaseEnvSchema>;

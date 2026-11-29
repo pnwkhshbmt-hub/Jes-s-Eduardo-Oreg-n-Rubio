@@ -14,8 +14,8 @@
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
 import { connect } from "./lib/db";
-import { INITIAL_SUBJECTS } from "../src/config/subjects";
 import { hashPassword } from "../src/lib/auth/password";
+import { createOwner } from "../src/lib/db/bootstrap";
 import { passwordPolicy, usernameSchema } from "../src/validation/password-policy";
 
 /** Pregunta en la terminal; con `hidden` no se muestran los caracteres. */
@@ -51,25 +51,18 @@ async function main() {
   if (!check.success) throw new Error(check.error.issues.map((i) => i.message).join(" "));
   if ((await ask("Repite la contraseña: ", true)) !== password) throw new Error("Las contraseñas no coinciden.");
 
-  const passwordHash = await hashPassword(password);
-
   const db = await connect();
   try {
-    await db.query("BEGIN; SET LOCAL ROLE service_role");
     if (reset) {
+      const passwordHash = await hashPassword(password);
+      await db.query("BEGIN; SET LOCAL ROLE service_role");
       await db.query("select public.admin_set_owner_password($1, $2)", [username.data, passwordHash]);
       await db.query("COMMIT");
       console.log("\n✓ Contraseña actualizada. Los bloqueos de acceso se reiniciaron.");
       return;
     }
-    const ownerId = (
-      await db.query("select public.admin_create_owner($1, $2, $3) as id", [username.data, displayName, passwordHash])
-    ).rows[0].id as string;
-    const seeded = (
-      await db.query("select public.admin_seed_subjects($1, $2) as n", [ownerId, JSON.stringify(INITIAL_SUBJECTS)])
-    ).rows[0].n as number;
-    await db.query("COMMIT");
-    console.log(`\n✓ Propietario creado (${username.data}). Materias registradas: ${seeded}.`);
+    const r = await createOwner(db, { username: username.data, displayName, password });
+    console.log(`\n✓ Propietario creado (${username.data}). Materias registradas: ${r.subjects}.`);
   } catch (e) {
     await db.query("ROLLBACK").catch(() => {});
     throw e;

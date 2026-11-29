@@ -52,3 +52,28 @@ grant execute on function storage.foldername(text) to authenticated;
 -- Como en Supabase, el usuario "postgres" puede consultar el catálogo de buckets.
 grant usage on schema storage to supabase_like_postgres;
 grant select on storage.buckets to supabase_like_postgres;
+
+-- Como en Supabase: las tablas de Storage pertenecen a supabase_storage_admin
+-- y el usuario "postgres" es miembro de ese rol (así puede crear políticas).
+do $$
+begin
+  if not exists (select 1 from pg_roles where rolname = 'supabase_storage_admin') then
+    create role supabase_storage_admin nologin;
+  end if;
+end;
+$$;
+alter schema storage owner to supabase_storage_admin;
+alter table storage.buckets owner to supabase_storage_admin;
+alter table storage.objects owner to supabase_storage_admin;
+grant supabase_storage_admin to supabase_like_postgres;
+
+-- Como en Supabase: lo que crea el usuario "postgres" en public queda con
+-- privilegios por defecto para anon, authenticated y service_role (las
+-- migraciones los revocan donde corresponde).
+alter default privileges for role supabase_like_postgres in schema public grant all on tables to anon, authenticated, service_role;
+alter default privileges for role supabase_like_postgres in schema public grant all on sequences to anon, authenticated, service_role;
+alter default privileges for role supabase_like_postgres in schema public grant all on functions to anon, authenticated, service_role;
+
+-- Como en Supabase: "postgres" puede crear en public y crear esquemas nuevos.
+grant create, usage on schema public to supabase_like_postgres;
+do $$ begin execute format('grant create on database %I to supabase_like_postgres', current_database()); end $$;

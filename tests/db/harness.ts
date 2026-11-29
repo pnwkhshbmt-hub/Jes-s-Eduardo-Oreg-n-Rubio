@@ -8,7 +8,7 @@ import { Client } from "pg";
  */
 export const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
 
-export async function createTestDatabase(): Promise<{ client: Client; url: string; drop: () => Promise<void> }> {
+export async function createTestDatabase(opts: { migrations?: boolean } = {}): Promise<{ client: Client; url: string; drop: () => Promise<void> }> {
   if (!TEST_DATABASE_URL) throw new Error("TEST_DATABASE_URL no definido");
   const name = `oregon_test_${process.pid}_${Date.now()}`;
   const admin = new Client({ connectionString: TEST_DATABASE_URL });
@@ -23,7 +23,7 @@ export async function createTestDatabase(): Promise<{ client: Client; url: strin
   const root = process.cwd();
   await client.query(readFileSync(join(root, "tests/db/supabase-shim.sql"), "utf8"));
   const dir = join(root, "supabase/migrations");
-  for (const file of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
+  for (const file of opts.migrations === false ? [] : readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
     try {
       await client.query(readFileSync(join(dir, file), "utf8"));
     } catch (e) {

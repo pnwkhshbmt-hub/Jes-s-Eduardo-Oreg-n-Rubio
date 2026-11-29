@@ -7,14 +7,22 @@ import { INITIAL_SUBJECTS } from "../../src/config/subjects";
 export const PASSWORD = "Violín-Concertino-26";
 
 /** BD desechable + propietario + `next start` conectado como usuario tipo Supabase. */
-export async function startStack(port: number, extraEnv: Record<string, string> = {}): Promise<{ app: string; db: Client; ownerId: string; stop: () => Promise<void> }> {
+export async function startStack(
+  port: number,
+  extraEnv: Record<string, string> = {},
+  opts: { bare?: boolean } = {},
+): Promise<{ app: string; db: Client; ownerId: string; stop: () => Promise<void> }> {
   const app = `http://127.0.0.1:${port}`;
   if (await fetch(`${app}/api/health`).then(() => true, () => false)) throw new Error(`Puerto ${port} ocupado.`);
-  const { client: db, url, drop } = await createTestDatabase();
-  await db.query("BEGIN; SET LOCAL ROLE service_role");
-  const ownerId = (await db.query("select public.admin_create_owner('jesus', 'Jesús Eduardo', $1) as id", [await hashPassword(PASSWORD)])).rows[0].id;
-  await db.query("select public.admin_seed_subjects($1, $2)", [ownerId, JSON.stringify(INITIAL_SUBJECTS)]);
-  await db.query("COMMIT");
+  // bare: base de datos vacía (solo la emulación de Supabase), sin migraciones ni propietario.
+  const { client: db, url, drop } = await createTestDatabase({ migrations: !opts.bare });
+  let ownerId = "";
+  if (!opts.bare) {
+    await db.query("BEGIN; SET LOCAL ROLE service_role");
+    ownerId = (await db.query("select public.admin_create_owner('jesus', 'Jesús Eduardo', $1) as id", [await hashPassword(PASSWORD)])).rows[0].id;
+    await db.query("select public.admin_seed_subjects($1, $2)", [ownerId, JSON.stringify(INITIAL_SUBJECTS)]);
+    await db.query("COMMIT");
+  }
 
   const dbUrl = new URL(url);
   dbUrl.username = "supabase_like_postgres";

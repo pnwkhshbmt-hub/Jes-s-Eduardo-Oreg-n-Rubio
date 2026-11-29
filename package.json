@@ -15,7 +15,9 @@
     "owner:create": "tsx --env-file=.env.local scripts/create-owner.ts",
     "test:e2e": "export TEST_DATABASE_URL=${TEST_DATABASE_URL:-postgres://postgres@localhost:54329/postgres}; tsx tests/e2e/auth-flow.e2e.ts && tsx tests/e2e/academic-flow.e2e.ts && tsx tests/e2e/assistant-flow.e2e.ts && tsx tests/e2e/insights-flow.e2e.ts && tsx tests/e2e/pwa.e2e.ts",
     "db:verify": "tsx --env-file=.env.local scripts/db-verify.ts",
-    "icons": "tsx scripts/generate-icons.mts"
+    "icons": "tsx scripts/generate-icons.mts",
+    "migrations:embed": "tsx scripts/embed-migrations.mts",
+    "prebuild": "tsx scripts/embed-migrations.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

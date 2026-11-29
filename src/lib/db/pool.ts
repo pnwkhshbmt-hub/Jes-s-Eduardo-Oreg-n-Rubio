@@ -1,6 +1,7 @@
 import "server-only";
 import { Pool } from "pg";
 import { getDatabaseEnv } from "@/config/env";
+import { sslOptions, stripSslParams } from "./ssl";
 
 /**
  * Pool único por proceso. Pensado para el pooler de TRANSACCIONES de
@@ -14,10 +15,9 @@ const globalForPool = globalThis as unknown as { oregonPool?: Pool };
 export function getPool(): Pool {
   if (!globalForPool.oregonPool) {
     const env = getDatabaseEnv();
-    const ca = env.DATABASE_SSL_CA?.replace(/\\n/g, "\n");
     globalForPool.oregonPool = new Pool({
       connectionString: stripSslParams(env.DATABASE_URL),
-      ssl: env.DATABASE_SSL === "disable" ? false : { rejectUnauthorized: true, ...(ca ? { ca } : {}) },
+      ssl: sslOptions(env.DATABASE_SSL, env.DATABASE_SSL_CA),
       max: 5,
       idleTimeoutMillis: 10_000,
       connectionTimeoutMillis: 10_000,
@@ -27,11 +27,4 @@ export function getPool(): Pool {
     });
   }
   return globalForPool.oregonPool;
-}
-
-/** La configuración TLS se controla solo con DATABASE_SSL / DATABASE_SSL_CA. */
-function stripSslParams(url: string): string {
-  const u = new URL(url);
-  for (const k of ["sslmode", "sslcert", "sslkey", "sslrootcert", "ssl"]) u.searchParams.delete(k);
-  return u.toString();
 }
